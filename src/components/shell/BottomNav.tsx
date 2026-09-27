@@ -1,56 +1,42 @@
 "use client";
 
-import { CalendarDays, MoreHorizontal, Plus, Repeat, Sun } from "lucide-react";
+import { CalendarDays, MoreHorizontal, Repeat, Sun } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
 import type { ViewKind } from "@/hooks/useDashboardView";
 
+const PLACES: { kind: ViewKind; label: string; icon: React.ElementType }[] = [
+  { kind: "habits", label: "Habits", icon: Repeat },
+  { kind: "today", label: "Today", icon: Sun },
+  { kind: "week", label: "This Week", icon: CalendarDays },
+];
+
 /**
- * The phone keeps its navigation at the bottom: four places and the one
- * button that adds something. Everything else lives behind "More". Habits
- * come first, as they do in the side navigation.
+ * The phone keeps its navigation at the bottom: three places and "More" for
+ * the other views and the lists. Nothing here adds anything; the phone only
+ * shows and ticks. Habits come first, as they do in the side navigation.
  */
 export default function BottomNav({
   view,
   onSelectView,
-  onAdd,
   onMore,
 }: {
   view: ViewKind;
   onSelectView: (kind: ViewKind) => void;
-  onAdd: () => void;
   onMore: () => void;
 }) {
   const { t } = useI18n();
-
-  const items: { kind: ViewKind; label: string; icon: React.ElementType }[] = [
-    { kind: "habits", label: "Habits", icon: Repeat },
-    { kind: "today", label: "Today", icon: Sun },
-  ];
-  const right: { kind: ViewKind; label: string; icon: React.ElementType }[] = [
-    { kind: "week", label: "This Week", icon: CalendarDays },
-  ];
+  // A list or "All Tasks" is reached through "More", so "More" says where you are
+  const elsewhere = !PLACES.some((place) => place.kind === view);
 
   return (
-    <nav className="bottom-nav md:hidden" aria-label={t("Views")}>
-      {items.map(({ kind, label, icon: Icon }) => (
-        <Item key={kind} active={view === kind} label={t(label)} onClick={() => onSelectView(kind)}>
+    <nav className="tab-bar md:hidden" aria-label={t("Views")}>
+      {PLACES.map(({ kind, label, icon: Icon }) => (
+        <Item key={kind} current={view === kind ? "page" : undefined} label={t(label)} onClick={() => onSelectView(kind)}>
           <Icon size={20} />
         </Item>
       ))}
 
-      <button onClick={onAdd} className="bottom-nav-item" aria-label={t("Add a task")}>
-        <span className="bottom-nav-fab">
-          <Plus size={20} />
-        </span>
-      </button>
-
-      {right.map(({ kind, label, icon: Icon }) => (
-        <Item key={kind} active={view === kind} label={t(label)} onClick={() => onSelectView(kind)}>
-          <Icon size={20} />
-        </Item>
-      ))}
-
-      <Item active={false} label={t("More")} onClick={onMore}>
+      <Item current={elsewhere ? "true" : undefined} label={t("More")} onClick={onMore}>
         <MoreHorizontal size={20} />
       </Item>
     </nav>
@@ -58,12 +44,13 @@ export default function BottomNav({
 }
 
 function Item({
-  active,
+  current,
   label,
   onClick,
   children,
 }: {
-  active: boolean;
+  /** "page" on the place you are on, "true" on "More" while you are somewhere behind it. */
+  current?: "page" | "true";
   label: string;
   onClick: () => void;
   children: React.ReactNode;
@@ -71,9 +58,9 @@ function Item({
   return (
     <button
       onClick={onClick}
-      className="bottom-nav-item"
-      style={active ? { color: "var(--accent)" } : undefined}
-      aria-current={active ? "page" : undefined}
+      className="tab-bar-item"
+      style={current ? { color: "var(--accent)" } : undefined}
+      aria-current={current}
     >
       {children}
       <span className="text-xs">{label}</span>

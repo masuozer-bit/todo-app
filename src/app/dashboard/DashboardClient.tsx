@@ -16,7 +16,6 @@ import { useToast } from "@/components/Toast";
 import KeyboardShortcutsOverlay from "@/components/KeyboardShortcutsOverlay";
 import EventInput from "@/components/EventInput";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import FocusModeView from "@/components/FocusModeView";
 import RuleInput from "@/components/RuleInput";
 import RuleList from "@/components/RuleList";
 import TimerBar from "@/components/TimerBar";
@@ -48,19 +47,25 @@ import { useRules } from "@/hooks/useRules";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useJournal } from "@/hooks/useJournal";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
-import { useDashboardView, type ViewKind } from "@/hooks/useDashboardView";
+import { PHONE_VIEWS, useDashboardView, type ViewKind } from "@/hooks/useDashboardView";
 import { useTaskFilters } from "@/hooks/useTaskFilters";
 import { useToday } from "@/hooks/useToday";
 import { useProfileSync } from "@/hooks/useProfileSync";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { useTheme } from "@/components/ThemeProvider";
-import { X, CalendarRange, Target, Keyboard } from "lucide-react";
+import { X, CalendarRange, Keyboard } from "lucide-react";
 import { getToday, toDateStr } from "@/lib/date-helpers";
 import { fetchCalendarEvents } from "@/lib/calendar-sync-client";
 import type { List as ListType, Todo } from "@/lib/types";
 import { isRunning } from "@/lib/running";
 
-
+/**
+ * The phone only shows and ticks. A phone is narrower than 768 px, or a touch
+ * screen lying on its side, so turning it does not bring the editing back.
+ * The same query hides the editing controls in CSS (.phone-hidden in
+ * globals.css) before this code has run.
+ */
+const PHONE_QUERY = "(max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px)";
 
 export default function DashboardClient({
   userId,
@@ -84,12 +89,7 @@ export default function DashboardClient({
   });
   const [showCalendar, setShowCalendar] = useState(false);
   const [showScheduleWeek, setShowScheduleWeek] = useState(false);
-  const [isMobile, setIsMobile] = useState<boolean | null>(null);
-  const [focusMode, setFocusMode] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    // Never the default any more: the phone opens on the list like everything else
-    try { return localStorage.getItem("focusModePreference") === "true"; } catch { return false; }
-  });
+  const [isPhone, setIsPhone] = useState(false);
   const [showBar, setShowBar] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
     try { return localStorage.getItem("showTaskBar") !== "false"; } catch { return true; }
@@ -99,7 +99,7 @@ export default function DashboardClient({
 
   // The active view comes from the URL: back button, reload and deep links
   // all work, and switching views costs no server roundtrip
-  const { view, navigate } = useDashboardView();
+  const { view, navigate, replaceView } = useDashboardView();
   // The open task travels in the URL, so a reload and the back button both
   // land on the same panel
   const selectedTodoId = view.taskId;
@@ -132,18 +132,21 @@ export default function DashboardClient({
   // The reminder cron needs to know which timezone this user lives in
   useProfileSync(userId, locale);
 
-  // Mobile detection
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
+    const mq = window.matchMedia(PHONE_QUERY);
+    const apply = () => setIsPhone(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
   }, []);
 
-  // Persist focus mode preference
+  // A link or a stored default can point the phone at a view it does not
+  // have; it lands on Today instead
   useEffect(() => {
-    try { localStorage.setItem("focusModePreference", String(focusMode)); } catch {}
-  }, [focusMode]);
+    if (isPhone && !PHONE_VIEWS.includes(view.kind)) {
+      replaceView({ kind: "today", taskId: null, selId: null });
+    }
+  }, [isPhone, view.kind, replaceView]);
 
   // Theme preference comes from the server render — no client auth roundtrip
   useEffect(() => {
@@ -467,7 +470,7 @@ export default function DashboardClient({
       setMobileSidebarOpen(false);
       setShowRuleInput(false);
     },
-    enabled: !showShortcuts && !showScheduleWeek && !mobileSidebarOpen,
+    enabled: !isPhone && !showShortcuts && !showScheduleWeek && !mobileSidebarOpen,
   });
 
   // Keep a ref to refetchTodos so the calendar sync effect always has the latest version
@@ -625,11 +628,13 @@ export default function DashboardClient({
     () => (selectedTodoId ? todos.find((todo) => todo.id === selectedTodoId) ?? null : null),
     [todos, selectedTodoId]
   );
+  // The calendar plans and reschedules, so the phone never shows it
+  const calendarInPanel = showCalendar && isTaskView && !isPhone;
   const detailOpen =
     selectedTodo !== null ||
     view.selId !== null ||
     journalView ||
-    (showCalendar && isTaskView);
+    calendarInPanel;
 
   // Task counts for sidebar badges — computed before early returns (Rules of Hooks)
   type ListBadges = { overdue: number; today: number; thisWeek: number };
@@ -724,24 +729,6 @@ export default function DashboardClient({
   }, [router]);
 
   const activeList = lists.find((l) => l.id === activeListId);
-
-  // Todos for the three focus mode panels
-  const { overdueTodos, todayTodos, thisWeekTodos } = useMemo(() => {
-    const weekStart = new Date(`${todayStr}T00:00:00`);
-    const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekStart.getDate() + 6);
-    weekEnd.setHours(23, 59, 59, 999);
-    return {
-      overdueTodos: todos.filter((t) => t.due_date && t.due_date < todayStr && !t.completed),
-      todayTodos: todos.filter((t) => t.due_date === todayStr),
-      thisWeekTodos: todos.filter((t) => {
-        if (!t.due_date) return false;
-        const d = new Date(t.due_date + "T00:00:00");
-        if (d < weekStart && !t.completed) return true;
-        return d >= weekStart && d <= weekEnd;
-      }),
-    };
-  }, [todos, todayStr]);
 
   const activeFolder = folders.find((f) => f.id === activeFolderId);
 
@@ -911,24 +898,11 @@ export default function DashboardClient({
     [addTodo]
   );
 
-  const focusModeHandlers = {
-    onAdd: handleAddTodo,
-    onToggle: handleToggleTodo,
-    onUpdate: updateTodo,
-    onDelete: handleDeleteTodo,
-    onTagToggle: toggleTodoTag,
-    onReorder: reorderTodos,
-    onAddSubtask: addSubtask,
-    onToggleSubtask: toggleSubtask,
-    onDeleteSubtask: deleteSubtask,
-    onAssignEvent: handleAssignTodoToEvent,
-    onDeleteEvent: handleDeleteEvent,
-    onOpenEventDetail: handleOpenEventDetail,
-  };
-
   /* The column and the phone sheet show the same navigation. Only two props
-     differ: the sheet cannot collapse, and it closes after a jump. */
+     differ: the sheet cannot collapse, and it closes after a jump. On a phone
+     both only navigate. */
   const navProps = {
+    readOnly: isPhone,
     view: view.kind,
     activeListId,
     activeFolderId,
@@ -960,34 +934,17 @@ export default function DashboardClient({
       {...navProps}
       collapsible={false}
       onNavigated={() => setMobileSidebarOpen(false)}
-      onEnterFocusMode={() => setFocusMode(true)}
     />
   );
 
   return (
-    <>
-    {/* Focus Mode overlay (mobile only) */}
-    {isMobile && focusMode && (
-      <FocusModeView
-        overdueTodos={overdueTodos}
-        todayTodos={todayTodos}
-        thisWeekTodos={thisWeekTodos}
-        loading={todosLoading}
-        allTags={tags}
-        lists={lists}
-        events={eventsWithTodos}
-        onExitFocusMode={() => setFocusMode(false)}
-        onCreateTag={addTag}
-        {...focusModeHandlers}
-      />
-    )}
     <AppShell
       detailOpen={detailOpen}
       onCloseDetail={closeDetail}
       nav={sideNav}
       detail={
         <ErrorBoundary variant="panel" label={t("Details")}>
-          {showCalendar && isTaskView ? (
+          {calendarInPanel ? (
             <>
               <div className="app-col-head">
                 <h2 className="flex-1 text-base font-medium text-text">{t("Calendar")}</h2>
@@ -1026,6 +983,7 @@ export default function DashboardClient({
               onDelete={(id) => { deleteHabit(id); closeDetail(); }}
               onSkip={skipHabitForDate}
               onToggleToday={(id) => toggleCompletion(id)}
+              readOnly={isPhone}
             />
           ) : eventsView ? (
             <ProjectDetail
@@ -1076,6 +1034,7 @@ export default function DashboardClient({
               onCreateTag={addTag}
               onStartTimer={handleStartLiveTask}
               liveTaskId={liveTaskId}
+              readOnly={isPhone}
             />
           )}
         </ErrorBoundary>
@@ -1099,16 +1058,15 @@ export default function DashboardClient({
                 <ProgressRing percent={progressPct} />
               ) : undefined
             }
-            filters={isTaskView ? taskFilters : undefined}
+            filters={isTaskView && !isPhone ? taskFilters : undefined}
             tags={tags}
             total={totalTodoCount}
             calendarOpen={showCalendar}
             onToggleCalendar={
-              !habitsView && !eventsView && !journalView && !timeView
+              !isPhone && !habitsView && !eventsView && !journalView && !timeView
                 ? () => setShowCalendar((prev) => !prev)
                 : undefined
             }
-            onOpenMenu={() => setMobileSidebarOpen(true)}
             actions={
               <>
                 <button
@@ -1131,8 +1089,9 @@ export default function DashboardClient({
             }
           />
 
-        {isTaskView || eventsView || habitsView || rulesView ? (
-          <div className="flex-none px-4 pt-4">
+        {/* Adding is for bigger screens; the phone only shows and ticks */}
+        {!isPhone && (isTaskView || eventsView || habitsView || rulesView) ? (
+          <div className="flex-none px-4 pt-4 phone-hidden">
             {eventsView ? (
               <EventInput onAdd={addEvent} lists={lists} />
             ) : habitsView ? (
@@ -1197,6 +1156,7 @@ export default function DashboardClient({
                 onSelect={selectRow}
                 onToggle={toggleCompletion}
                 loading={habitsLoading}
+                readOnly={isPhone}
               />
               <HabitWeekTable
                 habits={habits}
@@ -1226,7 +1186,8 @@ export default function DashboardClient({
               onCreateTag={addTag}
               onSaveAsTemplate={handleSaveAsTemplate}
               onDuplicate={handleDuplicateTodo}
-              filters={taskFilters}
+              filters={isPhone ? undefined : taskFilters}
+              readOnly={isPhone}
               loading={todosLoading}
               loadError={todosLoadError}
               onRetry={refetchTodos}
@@ -1236,7 +1197,7 @@ export default function DashboardClient({
               lists={lists}
               activeListId={activeListId}
               events={eventsWithTodos}
-              onOpenEventDetail={handleOpenEventDetail}
+              onOpenEventDetail={isPhone ? undefined : handleOpenEventDetail}
               defaultSortBy={
                 activeListId ? "default"
                 : quickFilter === "today" ? "timeline"
@@ -1264,7 +1225,7 @@ export default function DashboardClient({
           )}
           </ErrorBoundary>
         </div>
-        {liveTask && (
+        {liveTask && !isPhone && (
           <TimerBar
             todo={liveTask}
             onSaveTime={handleSaveLiveTime}
@@ -1275,7 +1236,7 @@ export default function DashboardClient({
       }
     >
       {/* Schedule week modal — independent of calendar panel */}
-      {showScheduleWeek && (
+      {showScheduleWeek && !isPhone && (
         <ScheduleWeekModal
           todos={todos}
           habits={habits}
@@ -1311,12 +1272,10 @@ export default function DashboardClient({
       <BottomNav
         view={view.kind}
         onSelectView={(kind) => navigate({ kind })}
-        onAdd={() => { setShowBar(true); setTimeout(() => focusNewTask(), 0); }}
         onMore={() => setMobileSidebarOpen(true)}
       />
 
     </AppShell>
-    </>
   );
 }
 

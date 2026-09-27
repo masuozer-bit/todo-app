@@ -927,20 +927,23 @@
   }
 
   /* ── Bottom navigation, phone only ────────────────────────── */
-  .bottom-nav {
+  /* Not called .bottom-nav: Tailwind reads that as the utility bottom-{nav}
+     from the spacing scale, bottom: var(--nav-w), and the bar would float
+     240 px above the bottom of the screen. */
+  .tab-bar {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 45;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     height: calc(56px + env(safe-area-inset-bottom, 0px));
     padding-bottom: env(safe-area-inset-bottom, 0px);
     background-color: var(--surface);
     border-top: 1px solid var(--border);
   }
-  .bottom-nav-item {
+  .tab-bar-item {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -948,16 +951,6 @@
     gap: 2px;
     color: var(--text-faint);
     font-size: 12px;
-  }
-  .bottom-nav-fab {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius);
-    background-color: var(--accent);
-    color: var(--accent-contrast);
   }
 
   /* The content column stops above the bottom navigation */
@@ -986,6 +979,15 @@
                 border-color var(--duration) var(--ease),
                 opacity var(--duration) var(--ease);
   }
+}
+
+/* The phone only shows and ticks. What edits, plans or adds is hidden there
+   from the first paint on, before the app has worked out it is on a phone.
+   A phone is narrower than 768 px, or a touch screen lying on its side.
+   The same query is PHONE_QUERY in DashboardClient.tsx. Outside any layer,
+   so it wins over the display utilities on the same element. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .phone-hidden { display: none; }
 }
 
 /* People who asked their system for less motion get none of it */

@@ -4,8 +4,9 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useI18n } from "@/components/I18nProvider";
 
 /**
- * The phone gets the same navigation as the desktop, in a sheet from the left
- * instead of a column. Nothing about the navigation itself changes.
+ * The phone gets the navigation in a sheet from the left instead of a column.
+ * It is the same navigation, only read-only: the phone shows and ticks, it
+ * does not create or rearrange anything.
  */
 export default function NavSheet({
   open,

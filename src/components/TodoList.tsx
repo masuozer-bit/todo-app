@@ -104,8 +104,9 @@ export interface TodoListProps {
   defaultSortBy?: SortBy;
   /** Namespaces the collapsed-group memory and the manual order. */
   viewKey?: string;
-  /** Focus mode trims the list down to rows. */
-  focusMode?: boolean;
+  /** The phone: rows only show and tick. Nothing moves, nothing is renamed,
+      nothing is deleted, and there is no bulk select. */
+  readOnly?: boolean;
   /** Hide this timeline group's head; the view title already says it. */
   suppressGroupKey?: string;
 
@@ -150,7 +151,7 @@ export default function TodoList({
   filters,
   defaultSortBy = "default",
   viewKey = "default",
-  focusMode = false,
+  readOnly = false,
   suppressGroupKey,
   habits = [],
   showHabits = false,
@@ -379,7 +380,7 @@ export default function TodoList({
   );
 
   // ── Drag ──────────────────────────────────────────────────────────────
-  const dragEnabled = sortBy === "default" && !selectMode && !focusMode;
+  const dragEnabled = sortBy === "default" && !selectMode && !readOnly;
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
@@ -407,6 +408,7 @@ export default function TodoList({
     liveTaskId,
     selectMode,
     sortable: dragEnabled,
+    readOnly,
     onToggle,
     onRename: (id: string, title: string) => onUpdate(id, { title }),
     onDelete,
@@ -442,7 +444,9 @@ export default function TodoList({
       {nothingAtAll ? (
         <div className="py-16 text-center">
           <p className="text-sm text-text-muted">{t("No tasks yet")}</p>
-          <p className="text-[13px] text-text-faint mt-1">{t("Add one above to get started")}</p>
+          <p className="text-[13px] text-text-faint mt-1">
+            {readOnly ? t("New tasks are added on a computer") : t("Add one above to get started")}
+          </p>
         </div>
       ) : nothingMatches ? (
         <div className="py-16 text-center">
@@ -566,26 +570,30 @@ export default function TodoList({
         </DndContext>
       )}
 
-      <BulkActionBar
-        selectedCount={selectedIds.size}
-        visible={selectMode}
-        onComplete={handleBulkComplete}
-        onDelete={() => { if (selectedIds.size > 0) setConfirmBulkDelete(true); }}
-        onMoveToList={lists.length > 0 ? (listId) => bulkUpdate({ list_id: listId }) : undefined}
-        onSetDueDate={(date) => bulkUpdate({ due_date: date })}
-        onSetPriority={(priority) => bulkUpdate({ priority })}
-        onCancel={() => filters?.clearSelection()}
-        lists={lists}
-      />
+      {!readOnly && (
+        <>
+          <BulkActionBar
+            selectedCount={selectedIds.size}
+            visible={selectMode}
+            onComplete={handleBulkComplete}
+            onDelete={() => { if (selectedIds.size > 0) setConfirmBulkDelete(true); }}
+            onMoveToList={lists.length > 0 ? (listId) => bulkUpdate({ list_id: listId }) : undefined}
+            onSetDueDate={(date) => bulkUpdate({ due_date: date })}
+            onSetPriority={(priority) => bulkUpdate({ priority })}
+            onCancel={() => filters?.clearSelection()}
+            lists={lists}
+          />
 
-      <ConfirmDialog
-        open={confirmBulkDelete}
-        title={t("Delete tasks")}
-        message={t("Delete {n} selected tasks? This cannot be undone.", { n: selectedIds.size })}
-        confirmLabel={t("Delete")}
-        onConfirm={handleBulkDeleteConfirm}
-        onCancel={() => setConfirmBulkDelete(false)}
-      />
+          <ConfirmDialog
+            open={confirmBulkDelete}
+            title={t("Delete tasks")}
+            message={t("Delete {n} selected tasks? This cannot be undone.", { n: selectedIds.size })}
+            confirmLabel={t("Delete")}
+            onConfirm={handleBulkDeleteConfirm}
+            onCancel={() => setConfirmBulkDelete(false)}
+          />
+        </>
+      )}
     </>
   );
 }

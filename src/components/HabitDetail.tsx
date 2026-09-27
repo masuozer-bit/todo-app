@@ -6,8 +6,9 @@ import { useI18n } from "./I18nProvider";
 import { ListPopover } from "./ui/ChoicePopovers";
 import { TimePicker } from "./Pickers";
 import { HabitHistory, MilestoneTrack, StatStrip, formatRate } from "./HabitStats";
+import { scheduleLabel } from "./HabitListView";
 import { toDateStr } from "@/lib/date-helpers";
-import { formatRowDate, weekdayLabels } from "@/lib/format";
+import { formatRowDate, formatTime, weekdayLabels } from "@/lib/format";
 import { isScheduledForDate } from "@/lib/habit-schedule";
 import type { HabitCompletion, HabitSkip, HabitWithStatus, List as ListType, ScheduleType } from "@/lib/types";
 
@@ -40,6 +41,7 @@ export default function HabitDetail({
   onDelete,
   onSkip,
   onToggleToday,
+  readOnly = false,
 }: {
   habit: HabitWithStatus | null;
   lists: ListType[];
@@ -50,6 +52,9 @@ export default function HabitDetail({
   onDelete: (id: string) => void;
   onSkip: (id: string) => void;
   onToggleToday?: (id: string) => void;
+  /** The phone: the panel only shows the habit. The circle ticks today;
+      nothing is renamed, rescheduled, skipped or deleted. */
+  readOnly?: boolean;
 }) {
   const { t } = useI18n();
   const habitId = habit?.id;
@@ -71,6 +76,19 @@ export default function HabitDetail({
           <p className="text-sm text-text-muted">{t("No habit selected")}</p>
         </div>
       </>
+    );
+  }
+
+  if (readOnly) {
+    return (
+      <HabitDetailReadOnly
+        habit={habit}
+        lists={lists}
+        done={done}
+        skipped={skipped}
+        onClose={onClose}
+        onToggleToday={onToggleToday}
+      />
     );
   }
 
@@ -208,6 +226,108 @@ export default function HabitDetail({
           <Trash2 size={14} />
           {t("Delete")}
         </button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * The same habit on the phone: how it stands and how it went, then when it is
+ * due, as text. Only the circle reacts.
+ */
+function HabitDetailReadOnly({
+  habit,
+  lists,
+  done,
+  skipped,
+  onClose,
+  onToggleToday,
+}: {
+  habit: HabitWithStatus;
+  lists: ListType[];
+  done: Set<string>;
+  skipped: Set<string>;
+  onClose: () => void;
+  onToggleToday?: (id: string) => void;
+}) {
+  const { t } = useI18n();
+  const list = habit.list_id ? lists.find((l) => l.id === habit.list_id) ?? null : null;
+  const canTick = !!onToggleToday && (habit.dueToday || habit.completedToday);
+  const time = habit.time
+    ? habit.end_time
+      ? t("{from} to {to}", { from: formatTime(habit.time), to: formatTime(habit.end_time) })
+      : formatTime(habit.time)
+    : null;
+
+  return (
+    <>
+      {/* The head grows with the name: on a phone this is where it is read in full */}
+      <div className="app-col-head h-auto min-h-[var(--header-h)] py-2">
+        {canTick && (
+          <button
+            onClick={() => onToggleToday?.(habit.id)}
+            className="task-circle"
+            aria-label={habit.completedToday ? t("Mark as not done") : t("Mark as done")}
+            aria-pressed={habit.completedToday}
+          >
+            {habit.completedToday && (
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+            )}
+          </button>
+        )}
+        <h2 className="flex-1 min-w-0 text-base font-medium leading-snug text-text break-words">{habit.title}</h2>
+        <button onClick={onClose} className="icon-btn flex-none" aria-label={t("Close")}>
+          <X size={16} />
+        </button>
+      </div>
+
+      <div className="app-col-body p-4">
+        <StatStrip
+          items={[
+            { label: t("Streak"), value: String(habit.streak) },
+            { label: t("Best streak"), value: String(habit.bestStreak) },
+            { label: t("30 days"), value: formatRate(habit.last30) },
+          ]}
+        />
+
+        <p className="section-title mt-6 mb-2">{t("Milestones")}</p>
+        <MilestoneTrack streak={habit.streak} best={habit.bestStreak} />
+
+        <p className="section-title mt-6 mb-2">{t("History")}</p>
+        <HabitHistory habit={habit} done={done} skipped={skipped} />
+
+        <div className="props mt-6">
+          <div className="prop-label">{t("Repeats")}</div>
+          <div className="prop-value flex items-center h-8">{scheduleLabel(habit, t)}</div>
+          {time && (
+            <>
+              <div className="prop-label">{t("Time")}</div>
+              <div className="prop-value flex items-center h-8 tabular-nums">{time}</div>
+            </>
+          )}
+          {list && (
+            <>
+              <div className="prop-label">{t("List")}</div>
+              <div className="prop-value flex items-center gap-2 h-8">
+                <span className="w-2 h-2 rounded-full flex-none" style={{ background: list.color ?? "var(--text-faint)" }} />
+                <span className="truncate">{list.name}</span>
+              </div>
+            </>
+          )}
+        </div>
+
+        {habit.notes && (
+          <div className="mt-6">
+            <p className="section-title mb-2">{t("Notes")}</p>
+            <p className="text-sm leading-relaxed text-text whitespace-pre-wrap break-words">{habit.notes}</p>
+          </div>
+        )}
+      </div>
+
+      <div className="panel-foot">
+        <span className="text-xs text-text-faint flex-1 min-w-0 truncate">{todayStatus(habit, t)}</span>
       </div>
     </>
   );

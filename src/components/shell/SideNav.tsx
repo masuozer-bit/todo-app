@@ -26,7 +26,6 @@ import {
   Repeat,
   Search,
   Settings,
-  Target,
   Shield,
   Sun,
   Trash2,
@@ -53,7 +52,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { ViewKind } from "@/hooks/useDashboardView";
+import { PHONE_VIEWS, type ViewKind } from "@/hooks/useDashboardView";
 import type { Folder as FolderType, List as ListType } from "@/lib/types";
 
 export interface NavCounts {
@@ -99,8 +98,10 @@ interface SideNavProps {
   /** Mobile renders the same nav inside a sheet, where collapsing makes no sense. */
   collapsible?: boolean;
   onNavigated?: () => void;
-  /** Focus mode is a choice, not a default. Only the sheet offers it. */
-  onEnterFocusMode?: () => void;
+  /** The phone: the views and lists to look at, and signing out. Nothing is
+      created, renamed, coloured, moved or deleted; settings and theme stay
+      on a bigger screen. */
+  readOnly?: boolean;
 }
 
 /* Habits lead: they are what the rest of the day stands on */
@@ -147,7 +148,7 @@ export default function SideNav({
   onReorderLists,
   collapsible = true,
   onNavigated,
-  onEnterFocusMode,
+  readOnly = false,
 }: SideNavProps) {
   const { t } = useI18n();
   const { theme, toggleTheme } = useTheme();
@@ -220,6 +221,8 @@ export default function SideNav({
 
   const iconsOnly = collapsible && (collapsed || narrow);
   const ungrouped = lists.filter((l) => !l.folder_id);
+  const viewRows = readOnly ? VIEW_ROWS.filter((r) => PHONE_VIEWS.includes(r.kind)) : VIEW_ROWS;
+  const moreRows = readOnly ? MORE_ROWS.filter((r) => PHONE_VIEWS.includes(r.kind)) : MORE_ROWS;
 
   return (
     <>
@@ -227,9 +230,11 @@ export default function SideNav({
         {!iconsOnly && (
           <span className="flex-1 min-w-0 truncate text-sm font-semibold text-text">todos</span>
         )}
-        <button onClick={onOpenSearch} className="icon-btn flex-none" aria-label={t("Search")} title={`${t("Search")}  ⌘K`}>
-          <Search size={18} />
-        </button>
+        {!readOnly && (
+          <button onClick={onOpenSearch} className="icon-btn flex-none" aria-label={t("Search")} title={`${t("Search")}  ⌘K`}>
+            <Search size={18} />
+          </button>
+        )}
         {collapsible && (
           <button
             onClick={toggleCollapsed}
@@ -243,7 +248,7 @@ export default function SideNav({
 
       <nav className="app-col-body px-2 pb-2" aria-label={t("Views")}>
         <SectionTitle hidden={iconsOnly} first>{t("Views")}</SectionTitle>
-        {VIEW_ROWS.map(({ kind, label, icon: Icon, count }) => {
+        {viewRows.map(({ kind, label, icon: Icon, count }) => {
           const n = counts[count] as number;
           if (kind === "overdue" && n === 0 && view !== "overdue") return null;
           return (
@@ -271,6 +276,7 @@ export default function SideNav({
             count={counts.lists[list.id] ?? 0}
             active={activeListId === list.id}
             iconsOnly={iconsOnly}
+            readOnly={readOnly}
             renaming={renamingId === list.id}
             onStartRename={() => setRenamingId(list.id)}
             onEndRename={() => setRenamingId(null)}
@@ -292,6 +298,7 @@ export default function SideNav({
                 open={open}
                 active={activeFolderId === folder.id}
                 iconsOnly={iconsOnly}
+                readOnly={readOnly}
                 renaming={renamingId === folder.id}
                 onStartRename={() => setRenamingId(folder.id)}
                 onEndRename={() => setRenamingId(null)}
@@ -310,6 +317,7 @@ export default function SideNav({
                       count={counts.lists[list.id] ?? 0}
                       active={activeListId === list.id}
                       iconsOnly={false}
+                      readOnly={readOnly}
                       renaming={renamingId === list.id}
                       onStartRename={() => setRenamingId(list.id)}
                       onEndRename={() => setRenamingId(null)}
@@ -329,7 +337,7 @@ export default function SideNav({
         </SortableContext>
         </DndContext>
 
-        {iconsOnly ? (
+        {readOnly ? null : iconsOnly ? (
           /* The rail has no room for a field, so the same two actions open
              in a popover instead of turning the row into an input. */
           <Popover
@@ -392,8 +400,10 @@ export default function SideNav({
           />
         )}
 
-        <SectionTitle hidden={iconsOnly}>{t("More")}</SectionTitle>
-        {MORE_ROWS.map(({ kind, label, icon: Icon }) => (
+        {moreRows.length > 0 && (
+          <SectionTitle hidden={iconsOnly}>{t("More")}</SectionTitle>
+        )}
+        {moreRows.map(({ kind, label, icon: Icon }) => (
           <NavRow
             key={kind}
             icon={<Icon size={18} />}
@@ -403,31 +413,27 @@ export default function SideNav({
             onClick={() => go(() => onSelectView(kind))}
           />
         ))}
-        {onEnterFocusMode && (
-          <NavRow
-            icon={<Target size={18} />}
-            label={t("Focus Mode")}
-            iconsOnly={iconsOnly}
-            onClick={() => go(onEnterFocusMode)}
-          />
-        )}
       </nav>
 
       <div
         className="flex-none flex items-center gap-1 px-2 py-2 border-t border-border"
         style={{ flexDirection: iconsOnly ? "column" : "row" }}
       >
-        <Link href="/settings" className="icon-btn flex-none" aria-label={t("Settings")} title={t("Settings")}>
-          <Settings size={18} />
-        </Link>
-        <button
-          onClick={toggleTheme}
-          className="icon-btn flex-none"
-          aria-label={theme === "dark" ? t("Light") : t("Dark")}
-          title={theme === "dark" ? t("Light") : t("Dark")}
-        >
-          {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
+        {!readOnly && (
+          <>
+            <Link href="/settings" className="icon-btn flex-none" aria-label={t("Settings")} title={t("Settings")}>
+              <Settings size={18} />
+            </Link>
+            <button
+              onClick={toggleTheme}
+              className="icon-btn flex-none"
+              aria-label={theme === "dark" ? t("Light") : t("Dark")}
+              title={theme === "dark" ? t("Light") : t("Dark")}
+            >
+              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+          </>
+        )}
         {!iconsOnly && <span className="flex-1" />}
         <Popover
           align="end"
@@ -515,7 +521,7 @@ function NavRow({
         {...dragProps}
         onClick={onClick}
         onContextMenu={onContextMenu}
-        className={`nav-row flex-1 touch-none ${active ? "is-active" : ""}`}
+        className={`nav-row flex-1 ${dragProps ? "touch-none" : ""} ${active ? "is-active" : ""}`}
         style={{ justifyContent: iconsOnly ? "center" : undefined, paddingInline: iconsOnly ? 0 : undefined }}
         title={iconsOnly ? label : undefined}
         aria-current={active ? "page" : undefined}
@@ -544,6 +550,7 @@ function ListRow({
   count,
   active,
   iconsOnly,
+  readOnly,
   renaming,
   onStartRename,
   onEndRename,
@@ -558,6 +565,7 @@ function ListRow({
   count: number;
   active: boolean;
   iconsOnly: boolean;
+  readOnly: boolean;
   renaming: boolean;
   onStartRename: () => void;
   onEndRename: () => void;
@@ -569,9 +577,12 @@ function ListRow({
 }) {
   const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: list.id });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: list.id,
+    disabled: readOnly,
+  });
 
-  if (renaming) {
+  if (renaming && !readOnly) {
     return (
       <InlineInput
         icon={<Dot color={list.color} />}
@@ -579,6 +590,19 @@ function ListRow({
         placeholder={t("List name")}
         onSubmit={(name) => { onRename(list.id, name); onEndRename(); }}
         onCancel={onEndRename}
+      />
+    );
+  }
+
+  if (readOnly) {
+    return (
+      <NavRow
+        icon={<Dot color={list.color} />}
+        label={list.name}
+        count={count}
+        active={active}
+        iconsOnly={iconsOnly}
+        onClick={onSelect}
       />
     );
   }
@@ -672,6 +696,7 @@ function FolderRow({
   open,
   active,
   iconsOnly,
+  readOnly,
   renaming,
   onStartRename,
   onEndRename,
@@ -684,6 +709,7 @@ function FolderRow({
   open: boolean;
   active: boolean;
   iconsOnly: boolean;
+  readOnly: boolean;
   renaming: boolean;
   onStartRename: () => void;
   onEndRename: () => void;
@@ -695,7 +721,7 @@ function FolderRow({
   const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  if (renaming) {
+  if (renaming && !readOnly) {
     return (
       <InlineInput
         icon={<Folder size={18} className="flex-none text-text-muted" />}
@@ -721,7 +747,7 @@ function FolderRow({
       )}
       <button
         onClick={onSelect}
-        onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}
+        onContextMenu={readOnly ? undefined : (e) => { e.preventDefault(); setMenuOpen(true); }}
         className={`nav-row flex-1 ${active ? "is-active" : ""}`}
         style={{ paddingLeft: iconsOnly ? 0 : 4, justifyContent: iconsOnly ? "center" : undefined }}
         title={iconsOnly ? folder.name : undefined}
@@ -729,7 +755,7 @@ function FolderRow({
         <span className="flex-none nav-row-icon"><Folder size={18} /></span>
         {!iconsOnly && <span className="flex-1 text-left truncate">{folder.name}</span>}
       </button>
-      {!iconsOnly && (
+      {!iconsOnly && !readOnly && (
         <Popover
           align="end"
           open={menuOpen}

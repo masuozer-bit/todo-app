@@ -20,6 +20,7 @@ export default function HabitListView({
   onSelect,
   onToggle,
   loading,
+  readOnly = false,
 }: {
   habits: HabitWithStatus[];
   lists?: ListType[];
@@ -29,6 +30,8 @@ export default function HabitListView({
   onSelect: (id: string) => void;
   onToggle: (habitId: string) => void;
   loading?: boolean;
+  /** The phone, where nothing is added: the empty state says where that happens. */
+  readOnly?: boolean;
 }) {
   const { t } = useI18n();
   if (loading) return null;
@@ -37,7 +40,9 @@ export default function HabitListView({
     return (
       <div className="py-16 text-center">
         <p className="text-sm text-text-muted">{t("No habits yet")}</p>
-        <p className="text-[13px] text-text-faint mt-1">{t("Start with one small thing you want to do every day")}</p>
+        <p className="text-[13px] text-text-faint mt-1">
+          {readOnly ? t("New habits are added on a computer") : t("Start with one small thing you want to do every day")}
+        </p>
       </div>
     );
   }

@@ -36,8 +36,6 @@ interface ContentHeaderProps {
   onToggleCalendar?: () => void;
   /** Extra buttons, right of the standard set. */
   actions?: ReactNode;
-  /** The phone shows a hamburger where the desktop shows nothing. */
-  onOpenMenu?: () => void;
 }
 
 export default function ContentHeader({
@@ -51,7 +49,6 @@ export default function ContentHeader({
   calendarOpen = false,
   onToggleCalendar,
   actions,
-  onOpenMenu,
 }: ContentHeaderProps) {
   const { t } = useI18n();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -76,12 +73,6 @@ export default function ContentHeader({
   return (
     <>
       <div className="app-col-head">
-        {onOpenMenu && (
-          <button onClick={onOpenMenu} className="icon-btn flex-none md:hidden" aria-label={t("Open menu")}>
-            <Filter size={18} className="hidden" />
-            <MenuIcon />
-          </button>
-        )}
         {titleBefore}
         <h1 className="text-xl font-semibold text-text truncate min-w-0">{title}</h1>
         {openCount !== undefined && (
@@ -92,139 +83,144 @@ export default function ContentHeader({
         {titleAfter}
         <span className="flex-1" />
 
-        {filters && (
-          <>
-            <label className="hidden lg:flex items-center gap-1.5 h-8 px-2 rounded surface-2 border border-border focus-within:border-border-strong">
-              <Search size={14} className="text-text-faint flex-none" />
-              <input
-                ref={searchRef}
-                value={filters.search}
-                onChange={(e) => filters.setSearch(e.target.value)}
-                placeholder={t("Search tasks...")}
-                aria-label={t("Search tasks")}
-                data-search-input=""
-                className="w-[180px] bg-transparent text-[13px] text-text placeholder:text-text-faint focus:outline-none"
-              />
-              {filters.search && (
-                <button onClick={() => filters.setSearch("")} className="text-text-faint flex-none" aria-label={t("Clear")}>
-                  <X size={14} />
-                </button>
-              )}
-            </label>
+        {/* The phone only shows and ticks: no search, filter, sort, bulk select
+            or calendar there, not even for the moment before the app knows it
+            is on a phone */}
+        <div className="phone-hidden flex items-center gap-2 flex-none">
+          {filters && (
+            <>
+              <label className="hidden lg:flex items-center gap-1.5 h-8 px-2 rounded surface-2 border border-border focus-within:border-border-strong">
+                <Search size={14} className="text-text-faint flex-none" />
+                <input
+                  ref={searchRef}
+                  value={filters.search}
+                  onChange={(e) => filters.setSearch(e.target.value)}
+                  placeholder={t("Search tasks...")}
+                  aria-label={t("Search tasks")}
+                  data-search-input=""
+                  className="w-[180px] bg-transparent text-[13px] text-text placeholder:text-text-faint focus:outline-none"
+                />
+                {filters.search && (
+                  <button onClick={() => filters.setSearch("")} className="text-text-faint flex-none" aria-label={t("Clear")}>
+                    <X size={14} />
+                  </button>
+                )}
+              </label>
 
-            <Popover
-              align="end"
-              label={t("Filter")}
-              trigger={(p) => (
-                <button
-                  ref={(el) => { p.ref(el); filterTriggerRef.current = el as HTMLButtonElement | null; }}
-                  onClick={p.onClick}
-                  aria-expanded={p["aria-expanded"]}
-                  className={`icon-btn flex-none ${filters.active ? "icon-btn-on" : ""}`}
-                  aria-label={t("Filter")}
-                  title={`${t("Filter")}  M`}
-                >
-                  <Filter size={16} />
-                </button>
-              )}
-            >
-              {(close) => (
-                <div className="min-w-[220px]">
-                  <p className="px-2 pb-1 text-xs text-text-faint">{t("Status")}</p>
-                  {(Object.keys(STATUS_LABELS) as FilterStatus[]).map((s) => (
-                    <PopoverItem
-                      key={s}
-                      icon={<Tick on={filters.status === s} />}
-                      onClick={() => { filters.setStatus(s); close(); }}
-                    >
-                      {t(STATUS_LABELS[s])}
-                    </PopoverItem>
-                  ))}
-                  {tags.length > 0 && (
-                    <>
-                      <div className="my-1 h-px bg-border" />
-                      <p className="px-2 pb-1 text-xs text-text-faint">{t("Tag")}</p>
-                      <PopoverItem icon={<Tick on={filters.tagId === null} />} onClick={() => { filters.setTagId(null); close(); }}>
-                        {t("All")}
-                      </PopoverItem>
-                      {tags.map((tag) => (
-                        <PopoverItem
-                          key={tag.id}
-                          icon={<Tick on={filters.tagId === tag.id} />}
-                          onClick={() => { filters.setTagId(filters.tagId === tag.id ? null : tag.id); close(); }}
-                        >
-                          {tag.name}
-                        </PopoverItem>
-                      ))}
-                    </>
-                  )}
-                  {filters.active && (
-                    <>
-                      <div className="my-1 h-px bg-border" />
-                      <PopoverItem icon={<X size={16} />} onClick={() => { filters.clear(); close(); }}>
-                        {t("Clear all filters")}
-                      </PopoverItem>
-                    </>
-                  )}
-                </div>
-              )}
-            </Popover>
-
-            <Popover
-              align="end"
-              label={t("Sort by")}
-              trigger={(p) => (
-                <button
-                  ref={p.ref as (el: HTMLButtonElement | null) => void}
-                  onClick={p.onClick}
-                  aria-expanded={p["aria-expanded"]}
-                  className="icon-btn flex-none"
-                  aria-label={t("Sort by")}
-                  title={t("Sort by")}
-                >
-                  <ArrowUpDown size={16} />
-                </button>
-              )}
-            >
-              {(close) => (
-                <div className="min-w-[180px]">
-                  {(Object.keys(SORT_LABELS) as SortBy[]).map((s) => (
-                    <PopoverItem
-                      key={s}
-                      icon={<Tick on={filters.sortBy === s} />}
-                      onClick={() => { filters.setSortBy(s); close(); }}
-                    >
-                      {t(SORT_LABELS[s])}
-                    </PopoverItem>
-                  ))}
-                </div>
-              )}
-            </Popover>
-
-            {total > 0 && (
-              <button
-                onClick={() => { if (filters.selectMode) filters.clearSelection(); else filters.setSelectMode(true); }}
-                className={`icon-btn flex-none ${filters.selectMode ? "icon-btn-on" : ""}`}
-                aria-label={filters.selectMode ? t("Cancel selection") : t("Select multiple")}
-                title={filters.selectMode ? t("Cancel selection") : t("Select multiple")}
+              <Popover
+                align="end"
+                label={t("Filter")}
+                trigger={(p) => (
+                  <button
+                    ref={(el) => { p.ref(el); filterTriggerRef.current = el as HTMLButtonElement | null; }}
+                    onClick={p.onClick}
+                    aria-expanded={p["aria-expanded"]}
+                    className={`icon-btn flex-none ${filters.active ? "icon-btn-on" : ""}`}
+                    aria-label={t("Filter")}
+                    title={`${t("Filter")}  M`}
+                  >
+                    <Filter size={16} />
+                  </button>
+                )}
               >
-                <CheckSquare size={16} />
-              </button>
-            )}
-          </>
-        )}
+                {(close) => (
+                  <div className="min-w-[220px]">
+                    <p className="px-2 pb-1 text-xs text-text-faint">{t("Status")}</p>
+                    {(Object.keys(STATUS_LABELS) as FilterStatus[]).map((s) => (
+                      <PopoverItem
+                        key={s}
+                        icon={<Tick on={filters.status === s} />}
+                        onClick={() => { filters.setStatus(s); close(); }}
+                      >
+                        {t(STATUS_LABELS[s])}
+                      </PopoverItem>
+                    ))}
+                    {tags.length > 0 && (
+                      <>
+                        <div className="my-1 h-px bg-border" />
+                        <p className="px-2 pb-1 text-xs text-text-faint">{t("Tag")}</p>
+                        <PopoverItem icon={<Tick on={filters.tagId === null} />} onClick={() => { filters.setTagId(null); close(); }}>
+                          {t("All")}
+                        </PopoverItem>
+                        {tags.map((tag) => (
+                          <PopoverItem
+                            key={tag.id}
+                            icon={<Tick on={filters.tagId === tag.id} />}
+                            onClick={() => { filters.setTagId(filters.tagId === tag.id ? null : tag.id); close(); }}
+                          >
+                            {tag.name}
+                          </PopoverItem>
+                        ))}
+                      </>
+                    )}
+                    {filters.active && (
+                      <>
+                        <div className="my-1 h-px bg-border" />
+                        <PopoverItem icon={<X size={16} />} onClick={() => { filters.clear(); close(); }}>
+                          {t("Clear all filters")}
+                        </PopoverItem>
+                      </>
+                    )}
+                  </div>
+                )}
+              </Popover>
 
-        {onToggleCalendar && (
-          <button
-            onClick={onToggleCalendar}
-            className={`icon-btn flex-none ${calendarOpen ? "icon-btn-on" : ""}`}
-            aria-label={t("Calendar")}
-            title={`${t("Calendar")}  C`}
-          >
-            <CalendarDays size={16} />
-          </button>
-        )}
-        {actions}
+              <Popover
+                align="end"
+                label={t("Sort by")}
+                trigger={(p) => (
+                  <button
+                    ref={p.ref as (el: HTMLButtonElement | null) => void}
+                    onClick={p.onClick}
+                    aria-expanded={p["aria-expanded"]}
+                    className="icon-btn flex-none"
+                    aria-label={t("Sort by")}
+                    title={t("Sort by")}
+                  >
+                    <ArrowUpDown size={16} />
+                  </button>
+                )}
+              >
+                {(close) => (
+                  <div className="min-w-[180px]">
+                    {(Object.keys(SORT_LABELS) as SortBy[]).map((s) => (
+                      <PopoverItem
+                        key={s}
+                        icon={<Tick on={filters.sortBy === s} />}
+                        onClick={() => { filters.setSortBy(s); close(); }}
+                      >
+                        {t(SORT_LABELS[s])}
+                      </PopoverItem>
+                    ))}
+                  </div>
+                )}
+              </Popover>
+
+              {total > 0 && (
+                <button
+                  onClick={() => { if (filters.selectMode) filters.clearSelection(); else filters.setSelectMode(true); }}
+                  className={`icon-btn flex-none ${filters.selectMode ? "icon-btn-on" : ""}`}
+                  aria-label={filters.selectMode ? t("Cancel selection") : t("Select multiple")}
+                  title={filters.selectMode ? t("Cancel selection") : t("Select multiple")}
+                >
+                  <CheckSquare size={16} />
+                </button>
+              )}
+            </>
+          )}
+
+          {onToggleCalendar && (
+            <button
+              onClick={onToggleCalendar}
+              className={`icon-btn flex-none ${calendarOpen ? "icon-btn-on" : ""}`}
+              aria-label={t("Calendar")}
+              title={`${t("Calendar")}  C`}
+            >
+              <CalendarDays size={16} />
+            </button>
+          )}
+          {actions}
+        </div>
       </div>
 
       {chips.length > 0 && (
@@ -249,14 +245,6 @@ function Tick({ on }: { on: boolean }) {
     <span className="w-4 flex-none flex items-center justify-center" aria-hidden="true">
       {on ? <span className="w-1.5 h-1.5 rounded-full block" style={{ background: "var(--accent)" }} /> : null}
     </span>
-  );
-}
-
-function MenuIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
-      <path d="M3 6h18M3 12h18M3 18h18" />
-    </svg>
   );
 }
 

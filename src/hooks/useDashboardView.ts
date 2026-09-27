@@ -32,6 +32,13 @@ const VIEW_KINDS: ViewKind[] = [
   "time",
 ];
 
+/**
+ * What the phone offers: the views that show tasks and habits. The phone only
+ * shows and ticks; projects, the journal, templates, principles and time
+ * tracking are about writing and planning, which happen on a bigger screen.
+ */
+export const PHONE_VIEWS: ViewKind[] = ["habits", "today", "week", "all", "overdue", "running"];
+
 export interface DashboardView {
   kind: ViewKind;
   listId: string | null;

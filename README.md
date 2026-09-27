@@ -60,6 +60,17 @@ sie liest.
    öffnet sich im Detailpanel wie eine Aufgabe und zeigt dort Serie, beste
    Serie, Quote und Verlauf. Ein übersprungener Tag ist eine Pause und
    bricht keine Serie.
+9. Das Telefon zeigt und hakt ab, sonst nichts. Aufgaben, Teilaufgaben
+   und Gewohnheiten lassen sich abhaken, eine Aufgabe oder Gewohnheit
+   öffnet sich zum Lesen. Es gibt keine Eingabezeile, kein Plus, keine
+   Menüs, kein Umbenennen, Verschieben oder Löschen, keine Filter, keinen
+   Kalender, keinen Timer und keine Einstellungen. Die Leiste unten führt
+   zu Gewohnheiten, Heute und Woche, unter "Mehr" zu allen Aufgaben und
+   den Listen. Projekte, Journal, Vorlagen, Prinzipien und Zeiterfassung
+   gibt es nur auf größeren Bildschirmen, ein Link dorthin landet am
+   Telefon auf Heute. Als Telefon gilt ein Fenster unter 768 px Breite
+   oder ein quer gehaltener Touchscreen unter 500 px Höhe; dieselbe
+   Abfrage steht in `.phone-hidden` und in `PHONE_QUERY`.
 
 ### Farben
 
@@ -119,7 +130,8 @@ Kopfzeile und einen eigenen Scrollbereich; die Seite selbst scrollt nie.
 - 1280 bis 1535 px: 240 / flexibel / 400
 - 1024 bis 1279 px: Navigation als 56 px Icon-Leiste, Panel 380 px
 - 768 bis 1023 px: Panel als Drawer von rechts über dem Inhalt
-- unter 768 px: eine Spalte, Bottom-Navigation, Panel als Vollbild-Sheet
+- unter 768 px: eine Spalte, Bottom-Navigation, Panel als Vollbild-Sheet,
+  nur Ansehen und Abhaken (Grundsatz 9)
 
 ### Bausteine
 
@@ -131,7 +143,8 @@ Kopfzeile und einen eigenen Scrollbereich; die Seite selbst scrollt nie.
 `.input`, `.chip`, `.popover`, `.dialog`, `.toast-stack`, `.section-title`,
 `.stat-strip` für Kennzahlen in Zellen mit Linien statt Karten,
 `.history` für das Tagesraster einer Gewohnheit, `.habit-block`,
-`.habit-trail`, `.habit-progress` und `.task-circle.is-habit`.
+`.habit-trail`, `.habit-progress`, `.task-circle.is-habit` und
+`.phone-hidden` für alles, was am Telefon fehlt.
 
 Popover, Dialog, Datumsauswahl und die Auswahllisten liegen als
 Komponenten unter `src/components/ui/`. Wer ein neues Feld baut, nimmt sie

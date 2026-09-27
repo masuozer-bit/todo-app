@@ -38,6 +38,9 @@ export interface TaskRowProps {
   selectMode?: boolean;
   checked?: boolean;
   highlighted?: boolean;
+  /** The phone: the circle ticks and a tap opens, nothing else. No rename,
+      no menu, no timer, no drag, no delete key. */
+  readOnly?: boolean;
 
   onSelect: (id: string) => void;
   onToggle: (id: string, completed: boolean) => void;
@@ -65,6 +68,7 @@ export default function TaskRow({
   selectMode = false,
   checked = false,
   highlighted = false,
+  readOnly = false,
   onSelect,
   onToggle,
   onRename,
@@ -86,7 +90,7 @@ export default function TaskRow({
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: todo.id,
-    disabled: !sortable,
+    disabled: !sortable || readOnly,
   });
 
   useEffect(() => { if (!editing) setDraft(todo.title); }, [todo.title, editing]);
@@ -117,6 +121,7 @@ export default function TaskRow({
     if (e.key === "ArrowUp") { e.preventDefault(); onKeyNav?.(-1); return; }
     if (e.key === " ") { e.preventDefault(); onToggle(todo.id, !todo.completed); return; }
     if (e.key === "Enter") { e.preventDefault(); onSelect(todo.id); return; }
+    if (readOnly) return;
     if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); onDelete(todo.id); }
   }
 
@@ -130,11 +135,11 @@ export default function TaskRow({
       aria-selected={selected}
       onKeyDown={handleKeyDown}
       onClick={() => { if (!editing) onSelect(todo.id); }}
-      onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}
+      onContextMenu={readOnly ? undefined : (e) => { e.preventDefault(); setMenuOpen(true); }}
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
       className={`task-row group ${selected ? "is-selected" : ""} ${todo.completed ? "is-done" : ""} ${highlighted ? "is-highlighted" : ""}`}
     >
-      {sortable && (
+      {sortable && !readOnly && (
         <button
           {...attributes}
           {...listeners}
@@ -147,7 +152,7 @@ export default function TaskRow({
         </button>
       )}
 
-      {selectMode ? (
+      {selectMode && !readOnly ? (
         <button
           onClick={(e) => { e.stopPropagation(); onToggleChecked?.(todo.id); }}
           className="task-circle is-square"
@@ -188,7 +193,7 @@ export default function TaskRow({
         />
       ) : (
         <span
-          onDoubleClick={(e) => { e.stopPropagation(); if (!todo.completed) setEditing(true); }}
+          onDoubleClick={readOnly ? undefined : (e) => { e.stopPropagation(); if (!todo.completed) setEditing(true); }}
           className="task-row-title"
           title={todo.title}
         >
@@ -214,7 +219,12 @@ export default function TaskRow({
             {list.name}
           </span>
         )}
-        {dateLabel && (
+        {dateLabel && readOnly && (
+          <span className="task-meta-item" style={overdue ? { color: "var(--danger)" } : undefined}>
+            {dateLabel}
+          </span>
+        )}
+        {dateLabel && !readOnly && (
           <button
             ref={dateBtnRef}
             onClick={(e) => {
@@ -229,95 +239,97 @@ export default function TaskRow({
         )}
       </span>
 
-      <span className="task-row-actions">
-        {onStartTimer && !todo.completed && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onStartTimer(todo.id); }}
-            className={`icon-btn w-7 h-7 ${isLive ? "icon-btn-on" : ""}`}
-            aria-label={t("Start timer")}
-            title={t("Start timer")}
-          >
-            <Play size={14} />
-          </button>
-        )}
-        <Popover
-          align="end"
-          open={menuOpen}
-          onOpenChange={setMenuOpen}
-          label={t("Task options")}
-          trigger={(p) => (
+      {!readOnly && (
+        <span className="task-row-actions">
+          {onStartTimer && !todo.completed && (
             <button
-              ref={p.ref as (el: HTMLButtonElement | null) => void}
-              onClick={(e) => { e.stopPropagation(); p.onClick(e); }}
-              aria-expanded={p["aria-expanded"]}
-              className="icon-btn w-7 h-7"
-              aria-label={t("Task options")}
+              onClick={(e) => { e.stopPropagation(); onStartTimer(todo.id); }}
+              className={`icon-btn w-7 h-7 ${isLive ? "icon-btn-on" : ""}`}
+              aria-label={t("Start timer")}
+              title={t("Start timer")}
             >
-              <MoreHorizontal size={14} />
+              <Play size={14} />
             </button>
           )}
-        >
-          {(close) => (
-            <div className="min-w-[220px]">
-              <PopoverItem icon={<Pencil size={16} />} shortcut="Enter" onClick={() => { close(); setEditing(true); }}>
-                {t("Rename")}
-              </PopoverItem>
-              {onOpenDatePicker && (
-                <PopoverItem
-                  icon={<CalendarDays size={16} />}
-                  onClick={() => { close(); if (rowRef.current) onOpenDatePicker(todo, rowRef.current); }}
-                >
-                  {t("Date")}
+          <Popover
+            align="end"
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            label={t("Task options")}
+            trigger={(p) => (
+              <button
+                ref={p.ref as (el: HTMLButtonElement | null) => void}
+                onClick={(e) => { e.stopPropagation(); p.onClick(e); }}
+                aria-expanded={p["aria-expanded"]}
+                className="icon-btn w-7 h-7"
+                aria-label={t("Task options")}
+              >
+                <MoreHorizontal size={14} />
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className="min-w-[220px]">
+                <PopoverItem icon={<Pencil size={16} />} shortcut="Enter" onClick={() => { close(); setEditing(true); }}>
+                  {t("Rename")}
                 </PopoverItem>
-              )}
-              <div className="my-1 h-px bg-border" />
-              <p className="px-2 pb-1 text-xs text-text-faint">{t("Priority")}</p>
-              {PRIORITY_CYCLE.slice().reverse().map((p) => (
-                <PopoverItem
-                  key={p}
-                  icon={
-                    PRIORITY_META[p].bar
-                      ? <span className="w-[3px] h-4 rounded-full block ml-[6px] mr-[6px]" style={{ background: PRIORITY_META[p].bar as string }} />
-                      : <Flag size={16} />
-                  }
-                  onClick={() => { close(); onSetPriority(todo.id, p); }}
-                >
-                  {t(PRIORITY_META[p].label)}
+                {onOpenDatePicker && (
+                  <PopoverItem
+                    icon={<CalendarDays size={16} />}
+                    onClick={() => { close(); if (rowRef.current) onOpenDatePicker(todo, rowRef.current); }}
+                  >
+                    {t("Date")}
+                  </PopoverItem>
+                )}
+                <div className="my-1 h-px bg-border" />
+                <p className="px-2 pb-1 text-xs text-text-faint">{t("Priority")}</p>
+                {PRIORITY_CYCLE.slice().reverse().map((p) => (
+                  <PopoverItem
+                    key={p}
+                    icon={
+                      PRIORITY_META[p].bar
+                        ? <span className="w-[3px] h-4 rounded-full block ml-[6px] mr-[6px]" style={{ background: PRIORITY_META[p].bar as string }} />
+                        : <Flag size={16} />
+                    }
+                    onClick={() => { close(); onSetPriority(todo.id, p); }}
+                  >
+                    {t(PRIORITY_META[p].label)}
+                  </PopoverItem>
+                ))}
+                {lists.length > 0 && (
+                  <>
+                    <div className="my-1 h-px bg-border" />
+                    <p className="px-2 pb-1 text-xs text-text-faint">{t("Move to list")}</p>
+                    {todo.list_id && (
+                      <PopoverItem icon={<FolderInput size={16} />} onClick={() => { close(); onSetList(todo.id, null); }}>
+                        {t("No list")}
+                      </PopoverItem>
+                    )}
+                    {lists.filter((l) => l.id !== todo.list_id).map((l) => (
+                      <PopoverItem
+                        key={l.id}
+                        icon={<span className="w-2 h-2 rounded-full block ml-[7px] mr-[7px]" style={{ background: l.color ?? "var(--text-faint)" }} />}
+                        onClick={() => { close(); onSetList(todo.id, l.id); }}
+                      >
+                        {l.name}
+                      </PopoverItem>
+                    ))}
+                  </>
+                )}
+                <div className="my-1 h-px bg-border" />
+                {onDuplicate && (
+                  <PopoverItem icon={<Copy size={16} />} onClick={() => { close(); onDuplicate(todo); }}>
+                    {t("Duplicate")}
+                  </PopoverItem>
+                )}
+                <PopoverItem icon={<Trash2 size={16} />} danger shortcut="Del" onClick={() => { close(); onDelete(todo.id); }}>
+                  {t("Delete")}
                 </PopoverItem>
-              ))}
-              {lists.length > 0 && (
-                <>
-                  <div className="my-1 h-px bg-border" />
-                  <p className="px-2 pb-1 text-xs text-text-faint">{t("Move to list")}</p>
-                  {todo.list_id && (
-                    <PopoverItem icon={<FolderInput size={16} />} onClick={() => { close(); onSetList(todo.id, null); }}>
-                      {t("No list")}
-                    </PopoverItem>
-                  )}
-                  {lists.filter((l) => l.id !== todo.list_id).map((l) => (
-                    <PopoverItem
-                      key={l.id}
-                      icon={<span className="w-2 h-2 rounded-full block ml-[7px] mr-[7px]" style={{ background: l.color ?? "var(--text-faint)" }} />}
-                      onClick={() => { close(); onSetList(todo.id, l.id); }}
-                    >
-                      {l.name}
-                    </PopoverItem>
-                  ))}
-                </>
-              )}
-              <div className="my-1 h-px bg-border" />
-              {onDuplicate && (
-                <PopoverItem icon={<Copy size={16} />} onClick={() => { close(); onDuplicate(todo); }}>
-                  {t("Duplicate")}
-                </PopoverItem>
-              )}
-              <PopoverItem icon={<Trash2 size={16} />} danger shortcut="Del" onClick={() => { close(); onDelete(todo.id); }}>
-                {t("Delete")}
-              </PopoverItem>
-            </div>
-          )}
-        </Popover>
-      </span>
+              </div>
+            )}
+          </Popover>
+        </span>
+      )}
     </div>
   );
 }

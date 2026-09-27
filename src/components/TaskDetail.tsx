@@ -44,6 +44,9 @@ export interface TaskDetailProps {
   onCreateTag?: (name: string) => Promise<Tag | undefined>;
   onStartTimer?: (todoId: string) => void;
   liveTaskId?: string | null;
+  /** The phone: the panel only shows the task. The circle and the subtasks
+      tick; nothing is renamed, set, written or deleted. */
+  readOnly?: boolean;
 }
 
 /**
@@ -52,6 +55,7 @@ export interface TaskDetailProps {
  */
 export default function TaskDetail(props: TaskDetailProps) {
   if (!props.todo) return <TaskDetailEmpty />;
+  if (props.readOnly) return <TaskDetailReadOnly {...props} todo={props.todo} />;
   return <TaskDetailBody {...props} todo={props.todo} />;
 }
 
@@ -334,6 +338,140 @@ function TaskDetailBody({
   );
 }
 
+/**
+ * The same task on the phone. What is set shows as text, what is not set does
+ * not show at all. The circle ticks the task and the subtasks tick themselves.
+ */
+function TaskDetailReadOnly({
+  todo,
+  lists,
+  events = [],
+  onClose,
+  onToggle,
+  onToggleSubtask,
+}: TaskDetailProps & { todo: Todo }) {
+  const { t } = useI18n();
+  const list = todo.list_id ? lists.find((l) => l.id === todo.list_id) ?? null : null;
+  const event = todo.event_id ? events.find((e) => e.id === todo.event_id) ?? null : null;
+  const priority = PRIORITY_META[todo.priority ?? "none"];
+  const tags = todo.tags ?? [];
+  const extraDates = todo.extra_dates ?? [];
+  const hasProps = !!(todo.due_date || todo.start_date || priority.bar || list || event || todo.estimated_time);
+
+  return (
+    <>
+      {/* The head grows with the title: on a phone this is where it is read in full */}
+      <div className="app-col-head h-auto min-h-[var(--header-h)] py-2">
+        <button
+          onClick={() => onToggle(todo)}
+          className="task-circle"
+          aria-label={todo.completed ? t("Mark as not done") : t("Mark as done")}
+          aria-pressed={todo.completed}
+        >
+          {todo.completed && (
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          )}
+        </button>
+        <h2 className="flex-1 min-w-0 text-base font-medium leading-snug text-text break-words">{todo.title}</h2>
+        <button onClick={onClose} className="icon-btn flex-none" aria-label={t("Close")}>
+          <X size={16} />
+        </button>
+      </div>
+
+      <div className="app-col-body p-4 [&>:first-child]:mt-0">
+        {hasProps && (
+          <div className="props">
+            {todo.due_date && (
+              <Prop label={t("Due")}>
+                <PropText>
+                  {t(formatRowDate(todo.due_date))}
+                  {todo.start_time ? ` ${formatTime(todo.start_time)}` : ""}
+                </PropText>
+              </Prop>
+            )}
+            {todo.start_date && (
+              <Prop label={t("Start")}>
+                <PropText>{t(formatRowDate(todo.start_date))}</PropText>
+              </Prop>
+            )}
+            {priority.bar && (
+              <Prop label={t("Priority")}>
+                <PropText>
+                  <span className="w-[3px] h-4 rounded-full flex-none" style={{ background: priority.bar }} />
+                  {t(priority.label)}
+                </PropText>
+              </Prop>
+            )}
+            {list && (
+              <Prop label={t("List")}>
+                <PropText>
+                  <span className="w-2 h-2 rounded-full flex-none" style={{ background: list.color ?? "var(--text-faint)" }} />
+                  <span className="truncate">{list.name}</span>
+                </PropText>
+              </Prop>
+            )}
+            {event && (
+              <Prop label={t("Project")}>
+                <PropText><span className="truncate">{event.title}</span></PropText>
+              </Prop>
+            )}
+            {!!todo.estimated_time && (
+              <Prop label={t("Estimate")}>
+                <PropText>{todo.estimated_time} {t("min")}</PropText>
+              </Prop>
+            )}
+          </div>
+        )}
+
+        {extraDates.length > 0 && (
+          <div className="mt-6">
+            <p className="section-title mb-2">{t("More dates")}</p>
+            <ul>
+              {[...extraDates].sort((a, b) => a.date.localeCompare(b.date)).map((d) => (
+                <li key={d.date} className="flex items-center h-7 text-[13px] text-text-muted">
+                  <span className={d.completed ? "line-through text-text-faint" : ""}>
+                    {formatShortDate(d.date)}{d.time ? ` ${formatTime(d.time)}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {tags.length > 0 && (
+          <div className="mt-6">
+            <p className="section-title mb-2">{t("Tags")}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {tags.map((tag) => (
+                <span key={tag.id} className="chip">{tag.name}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {onToggleSubtask && (todo.subtasks ?? []).length > 0 && (
+          <Subtasks todo={todo} onToggle={onToggleSubtask} />
+        )}
+
+        {todo.notes && (
+          <div className="mt-6">
+            <p className="section-title mb-2">{t("Notes")}</p>
+            <p className="text-sm leading-relaxed text-text whitespace-pre-wrap break-words">{todo.notes}</p>
+          </div>
+        )}
+      </div>
+
+      <div className="panel-foot">
+        <span className="text-xs text-text-faint flex-1 min-w-0 truncate">
+          {t("Created {date}", { date: formatShortDate(todo.created_at.slice(0, 10)) })}
+        </span>
+      </div>
+    </>
+  );
+}
+
 /* ─────────────────────────────────────────────────────────────── */
 
 function Prop({ label, children }: { label: string; children: React.ReactNode }) {
@@ -347,6 +485,11 @@ function Prop({ label, children }: { label: string; children: React.ReactNode })
 
 function Faint({ children }: { children: React.ReactNode }) {
   return <span className="text-text-faint">{children}</span>;
+}
+
+/** A property value that is only read: as high as a PropButton, so the rows keep their rhythm. */
+function PropText({ children }: { children: React.ReactNode }) {
+  return <div className="flex items-center gap-2 h-8 min-w-0">{children}</div>;
 }
 
 /** The clickable half of a property row. */

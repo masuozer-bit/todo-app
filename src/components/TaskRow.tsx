@@ -83,6 +83,46 @@ export default function TaskRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const rowRef = useRef<HTMLDivElement | null>(null);
   const dateBtnRef = useRef<HTMLButtonElement | null>(null);
+  // Touch: holding a row opens its menu, as a right-click does with a mouse.
+  // iOS fires no contextmenu event for a long press, so it is timed here.
+  const press = useRef<{ x: number; y: number; timer: number } | null>(null);
+  const longPressed = useRef(false);
+
+  function cancelPress() {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = null;
+  }
+
+  function onTouchStart(e: React.TouchEvent) {
+    if (editing || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    longPressed.current = false;
+    cancelPress();
+    press.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      timer: window.setTimeout(() => {
+        press.current = null;
+        longPressed.current = true;
+        setMenuOpen(true);
+      }, 450),
+    };
+  }
+
+  function onTouchMove(e: React.TouchEvent) {
+    const p = press.current;
+    if (!p) return;
+    const touch = e.touches[0];
+    if (Math.abs(touch.clientX - p.x) > 10 || Math.abs(touch.clientY - p.y) > 10) cancelPress();
+  }
+
+  function onTouchEnd(e: React.TouchEvent) {
+    cancelPress();
+    // The finger lifting after a long press must not also open the task
+    if (longPressed.current && e.cancelable) e.preventDefault();
+  }
+
+  useEffect(() => cancelPress, []);
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: todo.id,
@@ -129,10 +169,17 @@ export default function TaskRow({
       role="option"
       aria-selected={selected}
       onKeyDown={handleKeyDown}
-      onClick={() => { if (!editing) onSelect(todo.id); }}
+      onClick={() => {
+        if (longPressed.current) { longPressed.current = false; return; }
+        if (!editing) onSelect(todo.id);
+      }}
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={cancelPress}
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
-      className={`task-row group ${selected ? "is-selected" : ""} ${todo.completed ? "is-done" : ""} ${highlighted ? "is-highlighted" : ""}`}
+      className={`task-row is-task group ${selected ? "is-selected" : ""} ${todo.completed ? "is-done" : ""} ${highlighted ? "is-highlighted" : ""}`}
     >
       {sortable && (
         <button
@@ -218,8 +265,10 @@ export default function TaskRow({
           <button
             ref={dateBtnRef}
             onClick={(e) => {
+              // Without a picker the date is just text, and a tap on it opens the task
+              if (!onOpenDatePicker) return;
               e.stopPropagation();
-              if (dateBtnRef.current) onOpenDatePicker?.(todo, dateBtnRef.current);
+              if (dateBtnRef.current) onOpenDatePicker(todo, dateBtnRef.current);
             }}
             className="task-meta-date"
             style={overdue ? { color: "var(--danger)" } : undefined}
@@ -233,7 +282,7 @@ export default function TaskRow({
         {onStartTimer && !todo.completed && (
           <button
             onClick={(e) => { e.stopPropagation(); onStartTimer(todo.id); }}
-            className={`icon-btn w-7 h-7 ${isLive ? "icon-btn-on" : ""}`}
+            className={`icon-btn task-timer-btn w-7 h-7 ${isLive ? "icon-btn-on" : ""}`}
             aria-label={t("Start timer")}
             title={t("Start timer")}
           >

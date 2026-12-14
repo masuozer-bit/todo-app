@@ -42,7 +42,7 @@ export default function EventInput({ onAdd, lists = [] }: EventInputProps) {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t("New project... (e.g. Sprint planning, Kitchen renovation)")}
-            className="flex-1 bg-transparent text-text placeholder:text-text-faint focus:outline-none text-base"
+            className="flex-1 min-w-0 bg-transparent text-text placeholder:text-text-faint focus:outline-none text-base"
             aria-label={t("New project title")}
           />
           <DatePicker value={dueDate} onChange={setDueDate} placeholder={t("Date")} />

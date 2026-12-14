@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useIsPhone } from "@/hooks/useIsPhone";
+import { useSheetDrag } from "@/hooks/useSheetDrag";
 
 type Align = "start" | "end";
 
@@ -25,6 +27,11 @@ const MARGIN = 8;
  * placed below the trigger unless the window is out of room, in which case it
  * flips above. Esc, a click outside and a second click on the trigger all
  * close it.
+ *
+ * On a phone the same content comes up as a sheet from the bottom instead,
+ * full width and above the keyboard, so every menu and picker in the app is
+ * in reach of the thumb. A tap on the dimmed backdrop or pulling the sheet
+ * down closes it.
  */
 export default function Popover({
   trigger,
@@ -45,14 +52,17 @@ export default function Popover({
     [controlledOpen, onOpenChange]
   );
 
+  const phone = useIsPhone();
   const triggerRef = useRef<HTMLElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const drag = useSheetDrag(panelRef, () => setOpen(false));
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
 
   const place = useCallback(() => {
+    if (phone) return;
     const trig = triggerRef.current;
     const panel = panelRef.current;
     if (!trig || !panel) return;
@@ -71,7 +81,7 @@ export default function Popover({
     left = Math.max(MARGIN, left);
 
     setPos({ top: Math.max(MARGIN, top), left });
-  }, [align]);
+  }, [align, phone]);
 
   useLayoutEffect(() => {
     if (!open) { setPos(null); return; }
@@ -79,7 +89,7 @@ export default function Popover({
   }, [open, place]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || phone) return;
     const onScrollOrResize = () => place();
     window.addEventListener("scroll", onScrollOrResize, true);
     window.addEventListener("resize", onScrollOrResize);
@@ -87,7 +97,7 @@ export default function Popover({
       window.removeEventListener("scroll", onScrollOrResize, true);
       window.removeEventListener("resize", onScrollOrResize);
     };
-  }, [open, place]);
+  }, [open, phone, place]);
 
   useEffect(() => {
     if (!open) return;
@@ -98,6 +108,9 @@ export default function Popover({
       triggerRef.current?.focus();
     }
     function onPointerDown(e: PointerEvent) {
+      // A sheet has its own backdrop; closing on pointerdown would let the
+      // tap fall through to whatever lies under it once the sheet is gone
+      if (phone) return;
       const target = e.target as Node;
       if (panelRef.current?.contains(target)) return;
       if (triggerRef.current?.contains(target)) return; // the trigger toggles itself
@@ -109,7 +122,7 @@ export default function Popover({
       document.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("pointerdown", onPointerDown, true);
     };
-  }, [open, setOpen]);
+  }, [open, phone, setOpen]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -123,7 +136,17 @@ export default function Popover({
         onClick: (e) => { e.stopPropagation(); setOpen(!open); },
         "aria-expanded": open,
       })}
-      {open && mounted && createPortal(
+      {open && mounted && phone && createPortal(
+        <>
+          <div className="sheet-backdrop" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div ref={panelRef} role="menu" aria-label={label} className="sheet">
+            <div className="sheet-grabber" aria-hidden="true" {...drag} />
+            <div className="sheet-body">{children(close)}</div>
+          </div>
+        </>,
+        document.body
+      )}
+      {open && mounted && !phone && createPortal(
         <div
           ref={panelRef}
           role="menu"
@@ -168,7 +191,7 @@ export function PopoverItem({
     >
       {icon}
       <span className="flex-1 text-left truncate">{children}</span>
-      {shortcut && <span className="text-xs text-text-faint">{shortcut}</span>}
+      {shortcut && <span className="popover-shortcut text-xs text-text-faint">{shortcut}</span>}
     </button>
   );
 }

@@ -182,8 +182,9 @@ export default function CalendarPanel({
 
         {/* Day labels */}
         <div className="grid grid-cols-7 mb-1">
-          {weekdayLabels('narrow').map((label) => (
-            <div key={label} className="text-center text-xs font-medium text-text-faint uppercase tracking-wider py-1">
+          {weekdayLabels('narrow').map((label, i) => (
+            // German initials repeat (M, D, S), so the position is the key
+            <div key={i} className="text-center text-xs font-medium text-text-faint uppercase tracking-wider py-1">
               {label}
             </div>
           ))}

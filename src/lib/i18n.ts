@@ -328,6 +328,8 @@ export const de: Record<string, string> = {
 
   // ── Quick input and pickers ─────────────────────────────────────────
   "Add a task": "Aufgabe hinzufügen",
+  "e.g. Dentist tomorrow 10am": "z. B. Zahnarzt morgen 10 Uhr",
+  "Suggestions": "Vorschläge",
   "No time": "Keine Uhrzeit",
   "Selected": "Ausgewählt",
 

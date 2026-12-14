@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Flag, List as ListIcon, Plus } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { ArrowUp, CalendarDays, CalendarPlus, Flag, List as ListIcon, Plus, Sun } from "lucide-react";
 import { useI18n } from "./I18nProvider";
 import DateTimePopover from "./ui/DateTimePopover";
 import { ListDot, ListPopover, PriorityMark, PriorityPopover } from "./ui/ChoicePopovers";
 import { formatRowDate, formatTime } from "@/lib/format";
 import { PRIORITY_META } from "@/lib/priority";
-import { getToday, parseNaturalLanguage, type ParsedTask } from "@/lib/date-helpers";
+import { getToday, getTomorrow, parseNaturalLanguage, type ParsedTask } from "@/lib/date-helpers";
+import type { Locale } from "@/lib/i18n";
 import type { Event, List, Priority, Tag } from "@/lib/types";
 
 interface TodoInputProps {
@@ -32,6 +33,16 @@ interface TodoInputProps {
   events?: Event[];
   activeListId?: string | null;
   placeholder?: string;
+  /**
+   * "bar" is the one-line field above the list. "sheet" is the phone
+   * composer: the field with a send button on top of the keyboard, and the
+   * date, priority and list as big chips under it.
+   */
+  variant?: "bar" | "sheet";
+  /** Lets the phone composer focus the field inside the tap that opens it. */
+  fieldRef?: MutableRefObject<HTMLInputElement | null>;
+  /** Sheet only: the return key on an empty field closes the composer. */
+  onDismiss?: () => void;
 }
 
 interface Suggestion {
@@ -49,7 +60,8 @@ function buildSuggestions(
   input: string,
   tags: Tag[],
   lists: List[],
-  events: Event[]
+  events: Event[],
+  locale: Locale = "en"
 ): Suggestion[] {
   if (!input.trim()) return [];
   const words = input.split(/\s+/);
@@ -115,6 +127,9 @@ function buildSuggestions(
     return suggestions.slice(0, 6);
   }
 
+  // The parser reads German too; offer the words people here actually type
+  if (locale === "de") return [...suggestions, ...germanWords(raw, lastWord)].slice(0, 6);
+
   if ("today".startsWith(lastWord) && lastWord.length >= 2 && lastWord !== "today")
     suggestions.push({ trigger: raw, display: "today", insert: "today", kind: "date" });
   if ("tomorrow".startsWith(lastWord) && lastWord.length >= 2 && lastWord !== "tomorrow")
@@ -141,6 +156,32 @@ function buildSuggestions(
   }
 
   return suggestions.slice(0, 6);
+}
+
+function germanWords(raw: string, lastWord: string): Suggestion[] {
+  const out: Suggestion[] = [];
+  const date = (word: string) => out.push({ trigger: raw, display: word, insert: word, kind: "date" });
+  for (const word of ["heute", "morgen", "übermorgen"]) {
+    if (word.startsWith(lastWord) && lastWord.length >= 2 && lastWord !== word) date(word);
+  }
+  if (lastWord.length >= 2 && "nächste".startsWith(lastWord.replace("ae", "ä"))) {
+    date("nächste Woche");
+    date("nächsten Montag");
+  }
+  if (lastWord === "um") {
+    for (const h of [9, 15, 18]) {
+      out.push({ trigger: raw, display: `um ${h} Uhr`, insert: `um ${h} Uhr`, kind: "time" });
+    }
+  }
+  const prio: [string, string[]][] = [
+    ["!hoch", ["!", "!h", "!ho", "!hoc"]],
+    ["!mittel", ["!", "!m", "!mi", "!mit", "!mitt", "!mitte"]],
+    ["!niedrig", ["!", "!n", "!ni", "!nie", "!nied", "!niedr", "!niedri"]],
+  ];
+  for (const [word, starts] of prio) {
+    if (starts.includes(lastWord)) out.push({ trigger: raw, display: word, insert: word, kind: "priority" });
+  }
+  return out;
 }
 
 function escapeRegExp(value: string): string {
@@ -192,8 +233,11 @@ export default function TodoInput({
   events = [],
   activeListId,
   placeholder,
+  variant = "bar",
+  fieldRef,
+  onDismiss,
 }: TodoInputProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [startTime, setStartTime] = useState<string | null>(null);
@@ -204,7 +248,7 @@ export default function TodoInput({
 
   const [selectedSuggestion, setSelectedSuggestion] = useState(0);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const submittingRef = useRef(false);
 
   useEffect(() => { setListId(activeListId ?? null); }, [activeListId]);
@@ -221,8 +265,8 @@ export default function TodoInput({
   }, [title]);
 
   const suggestions = useMemo(
-    () => (title.trim() ? buildSuggestions(title, tags, lists, events) : []),
-    [title, tags, lists, events]
+    () => (title.trim() ? buildSuggestions(title, tags, lists, events, locale) : []),
+    [title, tags, lists, events, locale]
   );
 
   useEffect(() => {
@@ -255,6 +299,8 @@ export default function TodoInput({
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
+    // On the phone the return key always adds; suggestions are tapped
+    if (variant === "sheet") return;
     if (!showSuggestions || suggestions.length === 0) return;
     if (e.key === "Enter" || e.key === "Tab" || e.key === "ArrowRight") {
       e.preventDefault();
@@ -292,7 +338,11 @@ export default function TodoInput({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = title.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      // After a run of tasks, return on the empty field means "done"
+      if (variant === "sheet") onDismiss?.();
+      return;
+    }
     // A second Enter before the insert returns must not create a duplicate
     if (submittingRef.current) return;
     submittingRef.current = true;
@@ -350,6 +400,160 @@ export default function TodoInput({
   }
 
   const showButtons = focused || hasContent;
+
+  if (variant === "sheet") {
+    const today = getToday();
+    const tomorrow = getTomorrow();
+    const otherDate = shownDate && shownDate !== today && shownDate !== tomorrow ? shownDate : null;
+    const dateLabel = [otherDate ? t(formatRowDate(otherDate)) : null, shownTime ? formatTime(shownTime) : null]
+      .filter(Boolean)
+      .join(" ");
+    // Taps on these keep the keyboard up: the field never loses focus
+    const keepFocus = (e: React.MouseEvent) => e.preventDefault();
+    // Pickers come up as sheets of their own, so the keyboard makes room
+    const blurField = () => inputRef.current?.blur();
+    const pickDay = (day: string) => {
+      setDueDate(shownDate === day ? null : day);
+      if (shownDate === day) setStartTime(null);
+    };
+
+    return (
+      <form onSubmit={handleSubmit}>
+        {suggestions.length > 0 && (
+          <div className="composer-suggestions" role="listbox" aria-label={t("Suggestions")}>
+            {suggestions.map((sg, i) => (
+              <button
+                key={sg.display + i}
+                type="button"
+                role="option"
+                aria-selected={false}
+                onMouseDown={keepFocus}
+                onClick={() => applySuggestion(sg)}
+                className="composer-suggestion"
+              >
+                {sg.display}
+                {kindLabel(sg.kind, t) && <span>{kindLabel(sg.kind, t)}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="composer-field">
+          <input
+            ref={(el) => {
+              inputRef.current = el;
+              if (fieldRef) fieldRef.current = el;
+            }}
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder ?? t("e.g. Dentist tomorrow 10am")}
+            aria-label={t("New task title")}
+            enterKeyHint="send"
+            autoComplete="off"
+            autoCapitalize="sentences"
+          />
+          <button
+            type="submit"
+            onMouseDown={keepFocus}
+            disabled={!hasContent}
+            className="composer-send"
+            aria-label={t("Add task")}
+          >
+            <ArrowUp size={20} strokeWidth={2.5} />
+          </button>
+        </div>
+
+        <div className="composer-bar">
+          <button
+            type="button"
+            onMouseDown={keepFocus}
+            onClick={() => pickDay(today)}
+            className={`composer-chip ${shownDate === today ? "is-on" : ""}`}
+            aria-pressed={shownDate === today}
+          >
+            <Sun size={16} />
+            {t("Today")}
+          </button>
+          <button
+            type="button"
+            onMouseDown={keepFocus}
+            onClick={() => pickDay(tomorrow)}
+            className={`composer-chip ${shownDate === tomorrow ? "is-on" : ""}`}
+            aria-pressed={shownDate === tomorrow}
+          >
+            <CalendarDays size={16} />
+            {t("Tomorrow")}
+          </button>
+          <DateTimePopover
+            date={shownDate}
+            time={shownTime}
+            onChange={(date, time) => { setDueDate(date); setStartTime(time); }}
+            trigger={(p) => (
+              <button
+                type="button"
+                ref={p.ref as (el: HTMLButtonElement | null) => void}
+                onClick={(e) => { blurField(); p.onClick(e); }}
+                aria-expanded={p["aria-expanded"]}
+                aria-label={dateLabel ? undefined : t("Date")}
+                className={`composer-chip ${dateLabel ? "is-on" : "is-icon"}`}
+              >
+                <CalendarPlus size={16} />
+                {dateLabel}
+              </button>
+            )}
+          />
+          <PriorityPopover
+            value={shownPriority}
+            onChange={setPriority}
+            trigger={(p) => (
+              <button
+                type="button"
+                ref={p.ref as (el: HTMLButtonElement | null) => void}
+                onClick={(e) => { blurField(); p.onClick(e); }}
+                aria-expanded={p["aria-expanded"]}
+                aria-label={shownPriority !== "none" ? undefined : t("Priority")}
+                className={`composer-chip ${shownPriority !== "none" ? "is-on" : "is-icon"}`}
+              >
+                <Flag
+                  size={16}
+                  style={shownPriority !== "none" ? { color: PRIORITY_META[shownPriority].bar as string } : undefined}
+                />
+                {shownPriority !== "none" && t(PRIORITY_META[shownPriority].label)}
+              </button>
+            )}
+          />
+          {lists.length > 0 && (
+            <ListPopover
+              lists={lists}
+              onChange={setListId}
+              trigger={(p) => (
+                <button
+                  type="button"
+                  ref={p.ref as (el: HTMLButtonElement | null) => void}
+                  onClick={(e) => { blurField(); p.onClick(e); }}
+                  aria-expanded={p["aria-expanded"]}
+                  aria-label={shownList ? undefined : t("List")}
+                  className={`composer-chip ${shownList ? "is-on" : "is-icon"}`}
+                >
+                  {shownList ? (
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ background: shownList.color ?? "var(--text-faint)" }} />
+                  ) : (
+                    <ListIcon size={16} />
+                  )}
+                  {shownList?.name}
+                </button>
+              )}
+            />
+          )}
+          {shownTags.map((name) => (
+            <span key={name} className="composer-chip is-on">#{name}</span>
+          ))}
+        </div>
+      </form>
+    );
+  }
 
   return (
     <div className="relative">

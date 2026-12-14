@@ -28,6 +28,7 @@ import SideNav from "@/components/shell/SideNav";
 import ContentHeader from "@/components/shell/ContentHeader";
 import NavSheet from "@/components/shell/NavSheet";
 import BottomNav from "@/components/shell/BottomNav";
+import Composer from "@/components/shell/Composer";
 import JournalView from "@/components/JournalView";
 import JournalSidebar from "@/components/JournalSidebar";
 import HabitListView from "@/components/HabitListView";
@@ -74,6 +75,18 @@ export default function DashboardClient({
   const { t } = useI18n();
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   const [showShortcuts, setShowShortcuts] = useState(false);
+  // Phone: the plus opens a composer on top of the keyboard. Its field is
+  // focused inside the tap itself, the only way iOS raises the keyboard.
+  const [composerOpen, setComposerOpen] = useState(false);
+  const composerFieldRef = useRef<HTMLInputElement | null>(null);
+  const openComposer = useCallback(() => {
+    composerFieldRef.current?.focus({ preventScroll: true });
+    setComposerOpen(true);
+  }, []);
+  const closeComposer = useCallback(() => {
+    composerFieldRef.current?.blur();
+    setComposerOpen(false);
+  }, []);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [highlightedTodoId, setHighlightedTodoId] = useState<string | null>(null);
   const [showRuleInput, setShowRuleInput] = useState(false);
@@ -108,6 +121,12 @@ export default function DashboardClient({
     [navigate]
   );
   const closeDetail = useCallback(() => navigate({ taskId: null, selId: null }), [navigate]);
+  // The overlay forms of the panel (sheet, drawer) close whatever they show,
+  // the calendar included, which is not part of the URL
+  const closeOverlay = useCallback(() => {
+    setShowCalendar(false);
+    closeDetail();
+  }, [closeDetail]);
   // Flips at midnight, so an open tab does not keep yesterday's "Today"
   const todayStr = useToday();
   const activeListId = view.listId;
@@ -628,7 +647,10 @@ export default function DashboardClient({
   const detailOpen =
     selectedTodo !== null ||
     view.selId !== null ||
-    journalView ||
+    // The journal's month column is a permanent panel on wide screens. On a
+    // phone it would be a sheet nobody can close; the page has its own day
+    // arrows there.
+    (journalView && !isMobile) ||
     (showCalendar && isTaskView);
 
   // Task counts for sidebar badges — computed before early returns (Rules of Hooks)
@@ -873,6 +895,7 @@ export default function DashboardClient({
     : rulesView ? t("Principles")
     : habitsView ? t("Habits")
     : journalView ? t("Journal")
+    : templatesView ? t("Templates")
     : timeView ? t("Time Tracking")
     : runningView ? t("Running")
     : calendarDates.length > 0
@@ -983,7 +1006,7 @@ export default function DashboardClient({
     )}
     <AppShell
       detailOpen={detailOpen}
-      onCloseDetail={closeDetail}
+      onCloseDetail={closeOverlay}
       nav={sideNav}
       detail={
         <ErrorBoundary variant="panel" label={t("Details")}>
@@ -1108,7 +1131,6 @@ export default function DashboardClient({
                 ? () => setShowCalendar((prev) => !prev)
                 : undefined
             }
-            onOpenMenu={() => setMobileSidebarOpen(true)}
             actions={
               <>
                 <button
@@ -1132,7 +1154,8 @@ export default function DashboardClient({
           />
 
         {isTaskView || eventsView || habitsView || rulesView ? (
-          <div className="flex-none px-4 pt-4">
+          // The task field is the plus in the bottom navigation on a phone
+          <div className={`flex-none px-4 pt-4 ${eventsView || habitsView || rulesView ? "" : "hidden md:block"}`}>
             {eventsView ? (
               <EventInput onAdd={addEvent} lists={lists} />
             ) : habitsView ? (
@@ -1311,9 +1334,23 @@ export default function DashboardClient({
       <BottomNav
         view={view.kind}
         onSelectView={(kind) => navigate({ kind })}
-        onAdd={() => { setShowBar(true); setTimeout(() => focusNewTask(), 0); }}
+        onAdd={openComposer}
         onMore={() => setMobileSidebarOpen(true)}
       />
+
+      <Composer open={composerOpen} onClose={closeComposer}>
+        <TodoInput
+          variant="sheet"
+          fieldRef={composerFieldRef}
+          onDismiss={closeComposer}
+          onAdd={handleAddTodo}
+          onCreateTag={addTag}
+          tags={tags}
+          lists={lists}
+          events={eventsWithTodos}
+          activeListId={activeListId}
+        />
+      </Composer>
 
     </AppShell>
     </>

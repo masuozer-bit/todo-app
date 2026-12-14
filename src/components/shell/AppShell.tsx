@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useI18n } from "@/components/I18nProvider";
+import { useSheetDrag } from "@/hooks/useSheetDrag";
+import { useViewportVars } from "@/hooks/useViewportVars";
 
 interface AppShellProps {
   /** Column 1. Hidden below 768 px, where the bottom navigation takes over. */
@@ -32,6 +33,11 @@ export default function AppShell({
   children,
 }: AppShellProps) {
   const { t } = useI18n();
+  const detailRef = useRef<HTMLDivElement>(null);
+  // On a phone the panel is a sheet: pull the grabber down, or tap it, to close
+  const drag = useSheetDrag(detailRef, onCloseDetail, onCloseDetail);
+  // Sheets and the composer sit on top of the on-screen keyboard
+  useViewportVars();
   // Esc closes the overlay forms of the panel. Above 1024 px the panel is a
   // column, not an overlay, so the dashboard handles Esc there itself.
   useEffect(() => {
@@ -52,12 +58,15 @@ export default function AppShell({
         <div className="app-content">{content}</div>
         {/* Below 1024 px the panel is an overlay, so it is only in the tree
             when something is selected. Above it, the column is always there. */}
-        <div className="app-detail" data-open={detailOpen ? "true" : "false"}>
-          {/* As a full sheet the panel needs a way back that is not Esc */}
-          <button onClick={onCloseDetail} className="btn btn-ghost md:hidden flex-none justify-start h-10 px-3 border-b border-border rounded-none">
-            <ArrowLeft size={16} />
-            {t("Back")}
-          </button>
+        <div ref={detailRef} className="app-detail" data-open={detailOpen ? "true" : "false"}>
+          {/* As a sheet the panel needs a way out that is not Esc: the
+              grabber closes it on a tap and follows the finger when pulled */}
+          <button
+            type="button"
+            className="sheet-grabber md:hidden"
+            aria-label={t("Close")}
+            {...drag}
+          />
           {detail}
         </div>
       </div>

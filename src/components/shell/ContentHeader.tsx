@@ -84,8 +84,11 @@ export default function ContentHeader({
         )}
         {titleBefore}
         <h1 className="text-xl font-semibold text-text truncate min-w-0">{title}</h1>
+        {/* Phones hide the count: with the menu button and four actions in
+            the row, it left the title about 75 px, too little for most view
+            names ("This Week" in German needs 127 px). */}
         {openCount !== undefined && (
-          <span className="text-[13px] text-text-muted flex-none tabular-nums">
+          <span className="hidden sm:inline text-[13px] text-text-muted flex-none tabular-nums">
             {t("{n} open", { n: openCount })}
           </span>
         )}

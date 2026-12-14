@@ -31,15 +31,15 @@ export default function BottomNav({
   ];
 
   return (
-    <nav className="bottom-nav md:hidden" aria-label={t("Views")}>
+    <nav className="mobile-nav md:hidden" aria-label={t("Views")}>
       {items.map(({ kind, label, icon: Icon }) => (
         <Item key={kind} active={view === kind} label={t(label)} onClick={() => onSelectView(kind)}>
           <Icon size={20} />
         </Item>
       ))}
 
-      <button onClick={onAdd} className="bottom-nav-item" aria-label={t("Add a task")}>
-        <span className="bottom-nav-fab">
+      <button onClick={onAdd} className="mobile-nav-item" aria-label={t("Add a task")}>
+        <span className="mobile-nav-fab">
           <Plus size={20} />
         </span>
       </button>
@@ -71,7 +71,7 @@ function Item({
   return (
     <button
       onClick={onClick}
-      className="bottom-nav-item"
+      className="mobile-nav-item"
       style={active ? { color: "var(--accent)" } : undefined}
       aria-current={active ? "page" : undefined}
     >

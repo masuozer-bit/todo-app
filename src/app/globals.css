@@ -927,7 +927,11 @@
   }
 
   /* ── Bottom navigation, phone only ────────────────────────── */
-  .bottom-nav {
+  /* Deliberately not named "bottom-…": with the spacing key "nav" in
+     tailwind.config.js, Tailwind turned that class name into the utility
+     bottom: var(--nav-w), i.e. 240 px, and the utility layer beat this
+     rule. The bar then floated 240 px above the bottom of the screen. */
+  .mobile-nav {
     position: fixed;
     left: 0;
     right: 0;
@@ -940,7 +944,7 @@
     background-color: var(--surface);
     border-top: 1px solid var(--border);
   }
-  .bottom-nav-item {
+  .mobile-nav-item {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -949,7 +953,7 @@
     color: var(--text-faint);
     font-size: 12px;
   }
-  .bottom-nav-fab {
+  .mobile-nav-fab {
     display: flex;
     align-items: center;
     justify-content: center;

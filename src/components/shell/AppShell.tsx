@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useI18n } from "@/components/I18nProvider";
 import { useSheetDrag } from "@/hooks/useSheetDrag";
+import { useIsPhone } from "@/hooks/useIsPhone";
 import { useViewportVars } from "@/hooks/useViewportVars";
 
 interface AppShellProps {
@@ -35,7 +36,8 @@ export default function AppShell({
   const { t } = useI18n();
   const detailRef = useRef<HTMLDivElement>(null);
   // On a phone the panel is a sheet: pull the grabber down, or tap it, to close
-  const drag = useSheetDrag(detailRef, onCloseDetail, onCloseDetail);
+  const phone = useIsPhone();
+  const drag = useSheetDrag(detailRef, onCloseDetail, phone ? onCloseDetail : undefined);
   // Sheets and the composer sit on top of the on-screen keyboard
   useViewportVars();
   // Esc closes the overlay forms of the panel. Above 1024 px the panel is a

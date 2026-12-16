@@ -1398,12 +1398,101 @@
   .composer-suggestion > span { margin-left: 6px; color: var(--text-faint); font-size: 12px; }
 
   @media (max-width: 767px) {
-    /* ── Content head: 40 px icons, title keeps its room ───── */
+    /* ── Content head: 44 px targets, title keeps its room ───── */
     .app-content > .app-col-head { gap: 2px; padding: 0 6px 0 16px; }
     .app-content > .app-col-head > h1 { margin-right: 6px; }
-    .app-content > .app-col-head .icon-btn { width: 40px; height: 40px; }
+    .app-content > .app-col-head .icon-btn { width: 44px; height: 44px; }
     .chip { height: 28px; padding: 0 10px; font-size: 13px; }
     .group-head { height: 40px; font-size: 13px; }
+
+    /* Keep names in view while the seven day targets scroll past. */
+    .habit-week table {
+      table-layout: fixed;
+      min-width: calc(132px + 7 * 44px);
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .habit-week th { width: auto; }
+    .habit-week tr > :first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      width: 132px;
+      background: var(--bg);
+      border-right: 1px solid var(--border);
+    }
+    .habit-week td { padding-block: 0; border-top: 1px solid var(--border); }
+    .habit-week button { min-width: 44px; min-height: 44px; }
+
+    /* Settings has no bottom navigation. Keep the picker above the panel. */
+    .settings-shell .app-content { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .settings-shell .settings-layout {
+      flex-direction: column;
+      gap: 16px;
+      overflow-wrap: anywhere;
+    }
+    .settings-layout .surface { padding: 16px; }
+    .settings-layout .settings-divider { margin-block: 16px; }
+    .settings-layout .settings-action {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .settings-shell :is(button, input, .btn) { min-width: 44px; min-height: 44px; }
+
+    /* Below the detail backdrop. On narrow screens the actions wrap together. */
+    .selection-bar {
+      position: fixed;
+      inset-inline: 0;
+      bottom: max(var(--kb, 0px), calc(56px + env(safe-area-inset-bottom, 0px)));
+      z-index: 38;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 4px 12px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    .selection-bar > span { white-space: nowrap; }
+    .selection-bar > div { display: flex; flex: 1 0 auto; justify-content: space-evenly; }
+    .selection-bar button > span { display: none; }
+    .selection-bar button {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      color: var(--accent);
+    }
+    .selection-bar button[data-bulk-delete] { color: var(--danger); }
+    .selection-bar button:disabled { opacity: 0.4; }
+    .selection-bar svg { width: 19px; height: 19px; }
+    .app-col-body:has(.selection-bar) { padding-bottom: 88px; }
+    .app-detail > .sheet-grabber { height: 44px; }
+
+    /* Clip only during a swipe so a dragged row can cross its neighbours. */
+    .task-swipe { touch-action: pan-y pinch-zoom; }
+    .task-swipe.is-swiping { position: relative; overflow: hidden; }
+    .task-swipe-hint {
+      position: absolute;
+      inset-block: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      overflow: hidden;
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-size: 12px;
+      font-weight: 500;
+      pointer-events: none;
+    }
+    .task-swipe-hint[data-ready="true"] {
+      color: var(--accent-contrast);
+      background: var(--accent);
+    }
 
     /* ── Task rows: title on top, up to two lines; date, subtasks
        and list underneath; the whole row is one big target ───── */
@@ -1418,11 +1507,19 @@
       height: auto;
       min-height: 56px;
       padding: 8px 2px 8px 14px;
+      transition: transform var(--duration) var(--ease), background-color var(--duration) var(--ease);
       -webkit-touch-callout: none;
       -webkit-user-select: none;
       user-select: none;
     }
-    .task-row.is-task > .task-row-grip { display: none; }
+    .task-row.is-task > .task-row-grip {
+      grid-column: 5;
+      grid-row: 1 / span 2;
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      opacity: 1;
+    }
     .task-row.is-task > .task-circle {
       position: relative;
       grid-column: 1;
@@ -1471,7 +1568,7 @@
       grid-row: 1 / span 2;
       margin-left: 4px;
     }
-    .task-row.is-task > .task-row-actions .icon-btn { width: 40px; height: 40px; }
+    .task-row.is-task > .task-row-actions .icon-btn { width: 44px; height: 44px; }
     /* The timer lives in the task's details on a phone, unless it runs */
     .task-row.is-task .task-timer-btn:not(.icon-btn-on) { display: none; }
 

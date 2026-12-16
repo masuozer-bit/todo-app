@@ -119,7 +119,7 @@ Kopfzeile und einen eigenen Scrollbereich; die Seite selbst scrollt nie.
 - 1280 bis 1535 px: 240 / flexibel / 400
 - 1024 bis 1279 px: Navigation als 56 px Icon-Leiste, Panel 380 px
 - 768 bis 1023 px: Panel als Drawer von rechts über dem Inhalt
-- unter 768 px: eine Spalte, Bottom-Navigation, Panel als Vollbild-Sheet
+- unter 768 px: eine Spalte, Bottom-Navigation, Details als Sheet von unten
 
 ### Bausteine
 
@@ -136,3 +136,36 @@ Kopfzeile und einen eigenen Scrollbereich; die Seite selbst scrollt nie.
 Popover, Dialog, Datumsauswahl und die Auswahllisten liegen als
 Komponenten unter `src/components/ui/`. Wer ein neues Feld baut, nimmt sie
 statt eigener Overlays.
+
+## Telefon
+
+Unter 768 px gibt es eine Spalte mit einer festen Leiste am unteren Rand.
+Aufgabentitel haben bis zu zwei Zeilen Platz. Datum, Teilaufgaben und Liste
+stehen darunter.
+
+- **Antippen** öffnet die Details. Den Griff antippen oder nach unten ziehen,
+  um sie zu schließen. Langes Drücken oder das Dreipunktmenü öffnet die
+  Aktionen der Aufgabe.
+- **Nach rechts wischen** erledigt die Aufgabe oder öffnet sie wieder.
+  **Nach links wischen** öffnet die Datumsauswahl. Sobald die Fläche farbig
+  gefüllt ist, löst Loslassen die Aktion aus. Zurückwischen bricht sie ab.
+- **Sortieren nach → Manuell** blendet rechts Ziehgriffe ein. Eine Aufgabe
+  lässt sich damit innerhalb ihrer Gruppe verschieben. In der Mehrfachauswahl
+  sind Ziehen und Wischaktionen ausgeschaltet.
+- **Gewohnheiten** zeigt eine seitlich verschiebbare Woche. Die Namen bleiben
+  stehen. In den **Einstellungen** wechselt die Auswahl über dem Inhalt
+  zwischen den Bereichen.
+
+Telefonregeln stehen in `globals.css` unter `@media (max-width: 767px)` oder
+verwenden `useIsPhone()`. Neue Menüs nutzen `Popover`, damit sie als Sheet
+über der Tastatur erscheinen. Tippflächen sind mindestens 44 × 44 px groß,
+Eingabetext mindestens 16 px. Der Composer bleibt gemountet, damit das Plus
+das Eingabefeld direkt beim Tippen fokussieren kann.
+
+Änderungen mit Touch bei 375 × 812 px prüfen und den Desktop bei 1440 × 900 px
+mit dem Ausgangsstand vergleichen. Auf dem iPhone die Vorschau zusätzlich
+vom Homebildschirm starten, mit dem Plus die Tastatur öffnen und die Lage
+von Eingabefeld, Sheets und unterer Leiste beim Öffnen und Schließen prüfen.
+
+[Vergleichsbilder und Gesten bei 375 × 812 px](design/screens/telefon/)
+zeigen die Ansichten mit lokalen Beispieldaten.

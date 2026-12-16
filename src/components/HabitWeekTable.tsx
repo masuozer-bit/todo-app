@@ -68,7 +68,7 @@ export default function HabitWeekTable({
   if (habits.length === 0) return null;
 
   return (
-    <div className="mt-8">
+    <div className="habit-week mt-8">
       <div className="flex items-center gap-1 mb-2">
         <p className="section-title flex-1">{t("Week")}</p>
         <button onClick={() => step(-1)} className="icon-btn w-7 h-7" aria-label={t("Previous week")}>

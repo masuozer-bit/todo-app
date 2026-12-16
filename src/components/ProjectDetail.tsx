@@ -7,7 +7,8 @@ import TaskRow from "./TaskRow";
 import DateTimePopover from "./ui/DateTimePopover";
 import { ListPopover } from "./ui/ChoicePopovers";
 import { formatShortDate } from "@/lib/format";
-import type { Event, List as ListType, Priority, Todo } from "@/lib/types";
+import type { TodoUpdates } from "@/hooks/useTodos";
+import type { Event, List as ListType, Todo } from "@/lib/types";
 
 const NOTES_DEBOUNCE = 2000;
 
@@ -43,7 +44,7 @@ export default function ProjectDetail({
   onDelete: (id: string) => void;
   onAddTask: (eventId: string, title: string) => void;
   onToggleTodo: (id: string, completed: boolean) => void;
-  onUpdateTodo: (id: string, updates: { title?: string; priority?: Priority; list_id?: string | null }) => void;
+  onUpdateTodo: (id: string, updates: TodoUpdates) => void;
   onDeleteTodo: (id: string) => void;
   onSelectTodo?: (id: string) => void;
   selectedTodoId?: string | null;
@@ -151,6 +152,7 @@ export default function ProjectDetail({
               onRename={(id, title) => onUpdateTodo(id, { title })}
               onDelete={onDeleteTodo}
               onSetPriority={(id, priority) => onUpdateTodo(id, { priority })}
+              onSetDate={(id, due_date, start_time) => onUpdateTodo(id, { due_date, start_time })}
               onSetList={(id, listId) => onUpdateTodo(id, { list_id: listId })}
             />
           ))}

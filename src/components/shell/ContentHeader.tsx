@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsPhone } from "@/hooks/useIsPhone";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowUpDown, CalendarDays, CheckSquare, Filter, Search, X } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
@@ -54,6 +55,7 @@ export default function ContentHeader({
   onOpenMenu,
 }: ContentHeaderProps) {
   const { t } = useI18n();
+  const phone = useIsPhone();
   const searchRef = useRef<HTMLInputElement>(null);
 
   // M opens filter and sort, the same key the old panel used
@@ -197,7 +199,7 @@ export default function ContentHeader({
                       icon={<Tick on={filters.sortBy === s} />}
                       onClick={() => { filters.setSortBy(s); close(); }}
                     >
-                      {t(SORT_LABELS[s])}
+                      {t(phone && s === "default" ? "Manual (drag to reorder)" : SORT_LABELS[s])}
                     </PopoverItem>
                   ))}
                 </div>

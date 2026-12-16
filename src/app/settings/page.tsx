@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useIsPhone } from "@/hooks/useIsPhone";
+import Popover, { PopoverItem } from "@/components/ui/Popover";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useTodos } from "@/hooks/useTodos";
 import { useTags } from "@/hooks/useTags";
 import TagManager from "@/components/TagManager";
 import Link from "next/link";
-import { Download, Trash2, User, AlertTriangle, Calendar, FileText, Terminal, Bell, Palette, ChevronRight, ArrowLeft, Languages } from "lucide-react";
+import { Download, Trash2, User, AlertTriangle, Calendar, FileText, Terminal, Bell, Palette, ChevronDown, ArrowLeft, Languages } from "lucide-react";
 import { useTheme, ACCENT_PRESETS, type ThemePreference, type Density } from "@/components/ThemeProvider";
 import { exportTodosPDF } from "@/lib/pdf-export";
 import CommandReference from "@/components/CommandReference";
@@ -80,6 +82,11 @@ export default function SettingsPage() {
   const { permission: notifPermission, isSubscribed: notifSubscribed, subscribe: subscribeNotifications, unsubscribe: unsubscribeNotifications } = usePushNotifications();
   const { themePreference, setThemePreference, accent, setAccent, density, setDensity } = useTheme();
   const { locale, setLocale, t } = useI18n();
+
+  const phone = useIsPhone();
+  // Keep the existing desktop labels while translating the phone panel.
+  const phoneLabel = (label: string) => phone ? t(label) : label;
+  const currentTab = TABS.find((tab) => tab.id === activeTab)!;
 
   // Esc leaves settings, the same way the panel closes elsewhere
   useEffect(() => {
@@ -226,7 +233,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="app-col-body">
-          <div className="flex gap-6 px-4 py-4 max-w-[1000px]">
+          <div className="settings-layout flex gap-6 px-4 py-4 max-w-[1000px]">
             {/* Tabs, left of the content */}
             <nav className="w-48 flex-none hidden md:block" aria-label={t("Settings")}>
               <div className="sticky top-0">
@@ -249,34 +256,38 @@ export default function SettingsPage() {
               </div>
             </nav>
 
-            {/* Tabs as a strip on a phone */}
-            <div className="md:hidden w-full mb-4 overflow-x-auto flex gap-1 pb-2">
-              {TABS.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`chip flex-none h-8 ${isActive ? "chip-accent" : ""}`}
-                  >
-                    <Icon size={13} />
-                    {t(tab.label)}
+            {phone && (
+              <Popover
+                label={t("Settings")}
+                trigger={(props) => (
+                  <button {...props} className="btn btn-secondary w-full" aria-haspopup="menu">
+                    <currentTab.icon size={18} />
+                    <span className="flex-1 text-left">{t(currentTab.label)}</span>
+                    <ChevronDown size={18} />
                   </button>
-                );
-              })}
-            </div>
-
+                )}
+              >
+                {(close) => TABS.map((tab) => (
+                  <PopoverItem
+                    key={tab.id}
+                    icon={<tab.icon size={18} />}
+                    onClick={() => { setActiveTab(tab.id); close(); }}
+                  >
+                    {t(tab.label)}
+                  </PopoverItem>
+                ))}
+              </Popover>
+            )}
 
           {/* Content */}
           <div className="flex-1 min-w-0">
             {activeTab === "profile" && (
               <Section title={t("Profile")} subtitle={t("Your account information")}>
                 <form onSubmit={handleSaveProfile} className="space-y-5">
-                  <Field label="Email">
+                  <Field label={phoneLabel("Email")}>
                     <p className="text-sm text-text">{user?.email}</p>
                   </Field>
-                  <Field label="Display name">
+                  <Field label={phoneLabel("Display name")}>
                     <input
                       type="text"
                       value={displayName}
@@ -292,16 +303,16 @@ export default function SettingsPage() {
                       disabled={saving}
                       className="px-4 py-2 rounded btn-primary text-sm font-medium hover:opacity-80 transition-default disabled:opacity-50"
                     >
-                      {saving ? "Saving..." : "Save"}
+                      {phoneLabel(saving ? "Saving..." : "Save")}
                     </button>
-                    {saveMsg && <span className="text-xs text-green-500">{saveMsg}</span>}
+                    {saveMsg && <span className="text-xs text-green-500">{phoneLabel(saveMsg)}</span>}
                   </div>
                 </form>
 
                 <Divider />
 
                 <form onSubmit={handleChangePassword} className="space-y-3">
-                  <Field label="New password">
+                  <Field label={phoneLabel("New password")}>
                     <input
                       type="password"
                       value={newPassword}
@@ -317,7 +328,7 @@ export default function SettingsPage() {
                       disabled={newPassword.length < 8}
                       className="px-4 py-2 rounded btn-primary text-sm font-medium hover:opacity-80 transition-default disabled:opacity-40"
                     >{t("Change password")}</button>
-                    {passwordMsg && <span className="text-xs text-green-500">{passwordMsg}</span>}
+                    {passwordMsg && <span className="text-xs text-green-500">{phoneLabel(passwordMsg)}</span>}
                   </div>
                 </form>
               </Section>
@@ -676,7 +687,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function Row({ label, description, action }: { label: string; description: string; action?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2">
+    <div className="settings-action flex items-center justify-between gap-4 py-2">
       <div className="min-w-0">
         <p className="text-sm text-text">{label}</p>
         <p className="text-xs text-text-muted mt-0.5">{description}</p>
@@ -687,7 +698,7 @@ function Row({ label, description, action }: { label: string; description: strin
 }
 
 function Divider() {
-  return <div className="border-t border-black/5 dark:border-white/5" />;
+  return <div className="settings-divider border-t border-black/5 dark:border-white/5" />;
 }
 
 function ActionButton({

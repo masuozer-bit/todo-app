@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsPhone } from "@/hooks/useIsPhone";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   DndContext,
@@ -167,6 +168,7 @@ export default function TodoList({
   onStartLiveTask,
 }: TodoListProps) {
   const { t } = useI18n();
+  const phone = useIsPhone();
 
   const search = filters?.search ?? "";
   const status: FilterStatus = filters?.status ?? "all";
@@ -381,16 +383,23 @@ export default function TodoList({
   // ── Drag ──────────────────────────────────────────────────────────────
   const dragEnabled = sortBy === "default" && !selectMode && !focusMode;
 
+  const dragGroups = useMemo(() => (
+    phone && dragEnabled ? [...groups.map((group) => group.todos), doneTodos] : [todos]
+  ), [phone, dragEnabled, groups, doneTodos, todos]);
+
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event;
       if (!over || active.id === over.id) return;
-      const from = todos.findIndex((x) => x.id === String(active.id));
-      const to = todos.findIndex((x) => x.id === String(over.id));
+      // Dragging changes order, never project or completion status.
+      const rows = dragGroups.find((group) => group.some((x) => x.id === active.id));
+      if (!rows) return;
+      const from = rows.findIndex((x) => x.id === active.id);
+      const to = rows.findIndex((x) => x.id === over.id);
       if (from === -1 || to === -1) return;
-      onReorder(arrayMove(todos, from, to));
+      onReorder(arrayMove(rows, from, to));
     },
-    [todos, onReorder]
+    [dragGroups, onReorder]
   );
 
   // ── Keyboard walk ─────────────────────────────────────────────────────
@@ -411,6 +420,7 @@ export default function TodoList({
     onRename: (id: string, title: string) => onUpdate(id, { title }),
     onDelete,
     onDuplicate,
+    onSetDate: (id: string, due_date: string | null, start_time: string | null) => onUpdate(id, { due_date, start_time }),
     onSetPriority: (id: string, priority: Priority) => onUpdate(id, { priority }),
     onSetList: (id: string, listId: string | null) => onUpdate(id, { list_id: listId }),
     onStartTimer: onStartLiveTask,
@@ -453,7 +463,7 @@ export default function TodoList({
         </div>
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext items={todos.map((x) => x.id)} strategy={verticalListSortingStrategy}>
+          <SortableContext items={dragGroups.flat().map((x) => x.id)} strategy={verticalListSortingStrategy}>
             <div role="listbox" aria-label={t("Tasks")}>
               {visibleHabits.length > 0 && (
                 <div className={`habit-block ${dayComplete ? "is-complete" : ""}`}>

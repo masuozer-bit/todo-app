@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useIsPhone } from "@/hooks/useIsPhone";
+import Popover from "./ui/Popover";
 import { useI18n } from "./I18nProvider";
 import { Check, Trash2, X, ArrowRight, CalendarDays, Flag } from "lucide-react";
 import type { List, Priority } from "@/lib/types";
@@ -31,6 +33,8 @@ function Menu({
   disabled?: boolean;
   children: (close: () => void) => React.ReactNode;
 }) {
+  const phone = useIsPhone();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -49,6 +53,21 @@ function Menu({
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  if (phone) {
+    return (
+      <Popover
+        label={t(label)}
+        trigger={(props) => (
+          <button {...props} disabled={disabled} aria-label={t(label)} aria-haspopup="menu">
+            {icon}
+          </button>
+        )}
+      >
+        {children}
+      </Popover>
+    );
+  }
 
   return (
     <div className="relative" ref={ref}>
@@ -108,18 +127,14 @@ export default function BulkActionBar({
   lists = [],
 }: BulkActionBarProps) {
   const { t } = useI18n();
+  const phone = useIsPhone();
   if (!visible && selectedCount === 0) return null;
 
   const nothingSelected = selectedCount === 0;
 
-  return (
-    <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[80] animate-in fade-in slide-in-from-bottom-4 duration-200">
-      <div className="flex items-center gap-1 btn-primary rounded-2xl px-4 py-2.5 shadow-2xl border border-white/10 dark:border-black/10">
-        <span className="text-sm font-medium tabular-nums mr-1">
-          {t("{n} selected", { n: selectedCount })}
-        </span>
-
-        <div className="w-px h-5 bg-white/20 dark:bg-black/20" />
+  const actions = (
+    <>
+        {!phone && <div className="w-px h-5 bg-white/20 dark:bg-black/20" />}
 
         <button
           onClick={onComplete}
@@ -176,13 +191,14 @@ export default function BulkActionBar({
           onClick={onDelete}
           disabled={nothingSelected}
           className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-xl hover:bg-red-500/30 dark:hover:bg-red-500/20 text-red-300 dark:text-red-500 transition-default disabled:opacity-40"
+          data-bulk-delete=""
           title={t("Delete selected")}
         >
           <Trash2 size={14} />
           <span className="hidden sm:inline">{t("Delete")}</span>
         </button>
 
-        <div className="w-px h-5 bg-white/20 dark:bg-black/20" />
+        {!phone && <div className="w-px h-5 bg-white/20 dark:bg-black/20" />}
 
         <button
           onClick={onCancel}
@@ -192,6 +208,28 @@ export default function BulkActionBar({
         >
           <X size={14} />
         </button>
+    </>
+  );
+
+  if (phone) {
+    return (
+      <div className="selection-bar">
+        <span className="text-[13px] font-medium tabular-nums">
+          {t("{n} selected", { n: selectedCount })}
+        </span>
+        <div>{actions}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[80] animate-in fade-in slide-in-from-bottom-4 duration-200">
+      <div className="flex items-center gap-1 btn-primary rounded-2xl px-4 py-2.5 shadow-2xl border border-white/10 dark:border-black/10">
+        <span className="text-sm font-medium tabular-nums mr-1">
+          {t("{n} selected", { n: selectedCount })}
+        </span>
+
+        {actions}
       </div>
     </div>
   );

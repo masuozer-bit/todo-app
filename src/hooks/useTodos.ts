@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsPhone } from "@/hooks/useIsPhone";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/Toast";
@@ -49,6 +50,8 @@ export function useTodos(
   const supabase = createClient();
   const { showToast, showError } = useToast();
 
+  const phone = useIsPhone();
+  const pendingOrder = useRef(Promise.resolve());
   const rawTodosRef = useRef(rawTodos);
   rawTodosRef.current = rawTodos;
   const listsRef = useRef(allLists);
@@ -455,12 +458,29 @@ export function useTodos(
   const reorderTodos = useCallback(
     async (reordered: Todo[]) => {
       const previous = rawTodosRef.current;
-      const orderById = new Map(reordered.map((t, index) => [t.id, index]));
+      // Reuse the group's slots so filtered-out tasks stay put.
+      const slots = phone ? reordered.map((t) => t.sort_order).sort((a, b) => a - b) : [];
+      for (let i = 1; i < slots.length; i++) slots[i] = Math.max(slots[i], slots[i - 1] + 1);
+      const orderById = new Map(reordered.map((t, index) => [t.id, slots[index] ?? index]));
       setRawTodos((prev) =>
         [...prev]
           .map((t) => (orderById.has(t.id) ? { ...t, sort_order: orderById.get(t.id)! } : t))
           .sort((a, b) => a.sort_order - b.sort_order)
       );
+      if (phone) {
+        // Partial inserts require a title. Patch only changed positions, in drag order.
+        const changed = reordered.filter((t, i) => t.sort_order !== slots[i]);
+        pendingOrder.current = pendingOrder.current.then(async () => {
+          const results = await Promise.all(changed.map(({ id }) =>
+            supabase.from("todos").update({ sort_order: orderById.get(id) }).eq("id", id)
+          ));
+          if (results.some((result) => result.error)) {
+            showError("New order could not be saved");
+            await fetchTodos();
+          }
+        });
+        return pendingOrder.current;
+      }
       // Only touch id/user_id/sort_order — upserting title or completed here
       // would overwrite edits made in another tab
       const updates = reordered.map((todo, index) => ({
@@ -475,7 +495,7 @@ export function useTodos(
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [showError]
+    [showError, phone, fetchTodos]
   );
 
   /* Rebuild the calendar payload for a task whose subtasks changed */

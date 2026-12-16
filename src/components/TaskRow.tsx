@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsPhone } from "@/hooks/useIsPhone";
 import { useEffect, useRef, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -78,6 +79,7 @@ export default function TaskRow({
   onKeyNav,
 }: TaskRowProps) {
   const { t } = useI18n();
+  const phone = useIsPhone();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(todo.title);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -127,6 +129,7 @@ export default function TaskRow({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: todo.id,
     disabled: !sortable,
+    ...(phone && { transition: { duration: 150, easing: "ease" } }),
   });
 
   useEffect(() => { if (!editing) setDraft(todo.title); }, [todo.title, editing]);
@@ -153,6 +156,7 @@ export default function TaskRow({
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (editing) return;
+    if (phone && (e.target as Element).closest(".task-row-grip")) return;
     if (e.key === "ArrowDown") { e.preventDefault(); onKeyNav?.(1); return; }
     if (e.key === "ArrowUp") { e.preventDefault(); onKeyNav?.(-1); return; }
     if (e.key === " ") { e.preventDefault(); onToggle(todo.id, !todo.completed); return; }
@@ -185,10 +189,12 @@ export default function TaskRow({
         <button
           {...attributes}
           {...listeners}
+          onTouchStart={phone ? (e) => e.stopPropagation() : undefined}
+          onContextMenu={phone ? (e) => { e.preventDefault(); e.stopPropagation(); } : undefined}
           onClick={(e) => e.stopPropagation()}
           className="task-row-grip"
           aria-label={t("Reorder")}
-          tabIndex={-1}
+          tabIndex={phone ? 0 : -1}
         >
           <GripVertical size={16} />
         </button>

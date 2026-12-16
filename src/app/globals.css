@@ -1488,7 +1488,14 @@
       -webkit-user-select: none;
       user-select: none;
     }
-    .task-row.is-task > .task-row-grip { display: none; }
+    .task-row.is-task > .task-row-grip {
+      grid-column: 5;
+      grid-row: 1 / span 2;
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      opacity: 1;
+    }
     .task-row.is-task > .task-circle {
       position: relative;
       grid-column: 1;
@@ -1537,7 +1544,7 @@
       grid-row: 1 / span 2;
       margin-left: 4px;
     }
-    .task-row.is-task > .task-row-actions .icon-btn { width: 40px; height: 40px; }
+    .task-row.is-task > .task-row-actions .icon-btn { width: 44px; height: 44px; }
     /* The timer lives in the task's details on a phone, unless it runs */
     .task-row.is-task .task-timer-btn:not(.icon-btn-on) { display: none; }
 

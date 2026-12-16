@@ -111,6 +111,7 @@ export const de: Record<string, string> = {
   "Status": "Status",
   "Sort by": "Sortieren nach",
   "Manual": "Manuell",
+  "Manual (drag to reorder)": "Manuell (zum Sortieren ziehen)",
   "Priority ": "Priorität ",
   "Timeline": "Zeitachse",
   "active": "offen",

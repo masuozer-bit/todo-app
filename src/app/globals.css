@@ -1405,6 +1405,25 @@
     .chip { height: 28px; padding: 0 10px; font-size: 13px; }
     .group-head { height: 40px; font-size: 13px; }
 
+    /* Keep names in view while the seven day targets scroll past. */
+    .habit-week table {
+      table-layout: fixed;
+      min-width: calc(132px + 7 * 44px);
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .habit-week th { width: auto; }
+    .habit-week tr > :first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      width: 132px;
+      background: var(--bg);
+      border-right: 1px solid var(--border);
+    }
+    .habit-week td { padding-block: 0; border-top: 1px solid var(--border); }
+    .habit-week button { min-width: 44px; min-height: 44px; }
+
     /* ── Task rows: title on top, up to two lines; date, subtasks
        and list underneath; the whole row is one big target ───── */
     .task-row.is-task {

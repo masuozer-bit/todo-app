@@ -1424,6 +1424,22 @@
     .habit-week td { padding-block: 0; border-top: 1px solid var(--border); }
     .habit-week button { min-width: 44px; min-height: 44px; }
 
+    /* Settings has no bottom navigation. Keep the picker above the panel. */
+    .settings-shell .app-content { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .settings-shell .settings-layout {
+      flex-direction: column;
+      gap: 16px;
+      overflow-wrap: anywhere;
+    }
+    .settings-layout .surface { padding: 16px; }
+    .settings-layout .settings-divider { margin-block: 16px; }
+    .settings-layout .settings-action {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .settings-shell :is(button, input, .btn) { min-width: 44px; min-height: 44px; }
+
     /* ── Task rows: title on top, up to two lines; date, subtasks
        and list underneath; the whole row is one big target ───── */
     .task-row.is-task {

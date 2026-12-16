@@ -18,6 +18,7 @@ export function useSheetDrag(
 ) {
   const start = useRef<{ y: number; t: number; id: number } | null>(null);
   const pulled = useRef(0);
+  const tapped = useRef(false);
 
   const settle = useCallback(
     (close: boolean) => {
@@ -46,6 +47,7 @@ export function useSheetDrag(
   const onPointerDown = useCallback((e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     start.current = { y: e.clientY, t: performance.now(), id: e.pointerId };
+    tapped.current = false;
     pulled.current = 0;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
     const el = sheetRef.current;
@@ -67,7 +69,7 @@ export function useSheetDrag(
     const distance = pulled.current;
     if (distance < 4 && dt < 400 && onTap) {
       settle(false);
-      onTap();
+      tapped.current = true;
       return;
     }
     settle(distance > CLOSE_DISTANCE || (distance > 24 && distance / dt > FLICK_SPEED));
@@ -79,5 +81,11 @@ export function useSheetDrag(
     settle(false);
   }, [settle]);
 
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
+  // Keep the grabber under the finger until Safari dispatches the click.
+  const onClick = onTap ? (e: React.MouseEvent) => {
+    if (tapped.current || e.detail === 0) onTap();
+    tapped.current = false;
+  } : undefined;
+
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClick };
 }

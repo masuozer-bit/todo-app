@@ -1440,6 +1440,37 @@
     }
     .settings-shell :is(button, input, .btn) { min-width: 44px; min-height: 44px; }
 
+    /* Below the detail backdrop. On narrow screens the actions wrap together. */
+    .selection-bar {
+      position: fixed;
+      inset-inline: 0;
+      bottom: max(var(--kb, 0px), calc(56px + env(safe-area-inset-bottom, 0px)));
+      z-index: 38;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 4px 12px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    .selection-bar > span { white-space: nowrap; }
+    .selection-bar > div { display: flex; flex: 1 0 auto; justify-content: space-evenly; }
+    .selection-bar button > span { display: none; }
+    .selection-bar button {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      color: var(--accent);
+    }
+    .selection-bar button[data-bulk-delete] { color: var(--danger); }
+    .selection-bar button:disabled { opacity: 0.4; }
+    .selection-bar svg { width: 19px; height: 19px; }
+    .app-col-body:has(.selection-bar) { padding-bottom: 88px; }
+    .app-detail > .sheet-grabber { height: 44px; }
+
     /* ── Task rows: title on top, up to two lines; date, subtasks
        and list underneath; the whole row is one big target ───── */
     .task-row.is-task {

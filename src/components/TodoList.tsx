@@ -420,6 +420,7 @@ export default function TodoList({
     onRename: (id: string, title: string) => onUpdate(id, { title }),
     onDelete,
     onDuplicate,
+    onSetDate: (id: string, due_date: string | null, start_time: string | null) => onUpdate(id, { due_date, start_time }),
     onSetPriority: (id: string, priority: Priority) => onUpdate(id, { priority }),
     onSetList: (id: string, listId: string | null) => onUpdate(id, { list_id: listId }),
     onStartTimer: onStartLiveTask,

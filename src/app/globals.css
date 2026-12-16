@@ -1398,10 +1398,10 @@
   .composer-suggestion > span { margin-left: 6px; color: var(--text-faint); font-size: 12px; }
 
   @media (max-width: 767px) {
-    /* ── Content head: 40 px icons, title keeps its room ───── */
+    /* ── Content head: 44 px targets, title keeps its room ───── */
     .app-content > .app-col-head { gap: 2px; padding: 0 6px 0 16px; }
     .app-content > .app-col-head > h1 { margin-right: 6px; }
-    .app-content > .app-col-head .icon-btn { width: 40px; height: 40px; }
+    .app-content > .app-col-head .icon-btn { width: 44px; height: 44px; }
     .chip { height: 28px; padding: 0 10px; font-size: 13px; }
     .group-head { height: 40px; font-size: 13px; }
 
@@ -1471,6 +1471,29 @@
     .app-col-body:has(.selection-bar) { padding-bottom: 88px; }
     .app-detail > .sheet-grabber { height: 44px; }
 
+    /* Clip only during a swipe so a dragged row can cross its neighbours. */
+    .task-swipe { touch-action: pan-y pinch-zoom; }
+    .task-swipe.is-swiping { position: relative; overflow: hidden; }
+    .task-swipe-hint {
+      position: absolute;
+      inset-block: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      overflow: hidden;
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-size: 12px;
+      font-weight: 500;
+      pointer-events: none;
+    }
+    .task-swipe-hint[data-ready="true"] {
+      color: var(--accent-contrast);
+      background: var(--accent);
+    }
+
     /* ── Task rows: title on top, up to two lines; date, subtasks
        and list underneath; the whole row is one big target ───── */
     .task-row.is-task {
@@ -1484,6 +1507,7 @@
       height: auto;
       min-height: 56px;
       padding: 8px 2px 8px 14px;
+      transition: transform var(--duration) var(--ease), background-color var(--duration) var(--ease);
       -webkit-touch-callout: none;
       -webkit-user-select: none;
       user-select: none;

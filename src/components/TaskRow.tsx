@@ -18,8 +18,10 @@ import {
   Play,
   Square,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import { useI18n } from "@/components/I18nProvider";
+import DateTimePopover from "@/components/ui/DateTimePopover";
 import Popover, { PopoverItem } from "@/components/ui/Popover";
 import { formatRowDate, formatTime } from "@/lib/format";
 import { PRIORITY_META } from "@/lib/priority";
@@ -47,6 +49,7 @@ export interface TaskRowProps {
   onDuplicate?: (todo: Todo) => void;
   onSetPriority: (id: string, priority: Priority) => void;
   onSetList: (id: string, listId: string | null) => void;
+  onSetDate: (id: string, date: string | null, time: string | null) => void;
   onOpenDatePicker?: (todo: Todo, anchor: HTMLElement) => void;
   onStartTimer?: (id: string) => void;
   onToggleChecked?: (id: string) => void;
@@ -54,6 +57,7 @@ export interface TaskRowProps {
   onKeyNav?: (direction: -1 | 1) => void;
 }
 
+const SWIPE_THRESHOLD = 80;
 const PRIORITY_CYCLE: Priority[] = ["none", "low", "medium", "high"];
 
 export default function TaskRow({
@@ -73,6 +77,7 @@ export default function TaskRow({
   onDuplicate,
   onSetPriority,
   onSetList,
+  onSetDate,
   onOpenDatePicker,
   onStartTimer,
   onToggleChecked,
@@ -83,29 +88,38 @@ export default function TaskRow({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(todo.title);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
+  const [swipe, setSwipe] = useState(0);
   const rowRef = useRef<HTMLDivElement | null>(null);
   const dateBtnRef = useRef<HTMLButtonElement | null>(null);
   // Touch: holding a row opens its menu, as a right-click does with a mouse.
   // iOS fires no contextmenu event for a long press, so it is timed here.
-  const press = useRef<{ x: number; y: number; timer: number } | null>(null);
-  const longPressed = useRef(false);
+  const press = useRef<{ x: number; y: number; timer: number; swiping: boolean } | null>(null);
+  const suppressClick = useRef(false);
 
   function cancelPress() {
     if (press.current) window.clearTimeout(press.current.timer);
     press.current = null;
   }
 
-  function onTouchStart(e: React.TouchEvent) {
-    if (editing || e.touches.length !== 1) return;
-    const touch = e.touches[0];
-    longPressed.current = false;
+  function onTouchCancel() {
     cancelPress();
+    setSwipe(0);
+  }
+
+  function onTouchStart(e: React.TouchEvent) {
+    onTouchCancel();
+    suppressClick.current = false;
+    if (editing || e.touches.length !== 1) return;
+    if (phone && (menuOpen || (e.target as Element).closest("button, input"))) return;
+    const touch = e.touches[0];
     press.current = {
       x: touch.clientX,
       y: touch.clientY,
+      swiping: false,
       timer: window.setTimeout(() => {
         press.current = null;
-        longPressed.current = true;
+        suppressClick.current = true;
         setMenuOpen(true);
       }, 450),
     };
@@ -114,14 +128,28 @@ export default function TaskRow({
   function onTouchMove(e: React.TouchEvent) {
     const p = press.current;
     if (!p) return;
-    const touch = e.touches[0];
-    if (Math.abs(touch.clientX - p.x) > 10 || Math.abs(touch.clientY - p.y) > 10) cancelPress();
+    if (e.touches.length !== 1) return onTouchCancel();
+    const dx = e.touches[0].clientX - p.x;
+    const dy = e.touches[0].clientY - p.y;
+    if (!p.swiping) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) <= 10) return;
+      // Lock the direction once so scrolling can never turn into a swipe.
+      if (!phone || selectMode || Math.abs(dx) < Math.abs(dy) * 1.5) return cancelPress();
+      window.clearTimeout(p.timer);
+      p.swiping = true;
+      suppressClick.current = true;
+    }
+    setSwipe(Math.max(-104, Math.min(104, dx)));
   }
 
   function onTouchEnd(e: React.TouchEvent) {
-    cancelPress();
-    // The finger lifting after a long press must not also open the task
-    if (longPressed.current && e.cancelable) e.preventDefault();
+    const p = press.current;
+    onTouchCancel();
+    if (suppressClick.current && e.cancelable) e.preventDefault();
+    if (!phone || !p?.swiping || selectMode || editing || e.touches.length) return;
+    const dx = e.changedTouches[0].clientX - p.x;
+    if (dx >= SWIPE_THRESHOLD) onToggle(todo.id, !todo.completed);
+    if (dx <= -SWIPE_THRESHOLD) setDateOpen(true);
   }
 
   useEffect(() => cancelPress, []);
@@ -156,7 +184,7 @@ export default function TaskRow({
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (editing) return;
-    if (phone && (e.target as Element).closest(".task-row-grip")) return;
+    if (phone && e.target !== e.currentTarget) return;
     if (e.key === "ArrowDown") { e.preventDefault(); onKeyNav?.(1); return; }
     if (e.key === "ArrowUp") { e.preventDefault(); onKeyNav?.(-1); return; }
     if (e.key === " ") { e.preventDefault(); onToggle(todo.id, !todo.completed); return; }
@@ -164,7 +192,7 @@ export default function TaskRow({
     if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); onDelete(todo.id); }
   }
 
-  return (
+  const row = (
     <div
       ref={(el) => { rowRef.current = el; setNodeRef(el); }}
       data-todo-id={todo.id}
@@ -173,23 +201,28 @@ export default function TaskRow({
       role="option"
       aria-selected={selected}
       onKeyDown={handleKeyDown}
-      onClick={() => {
-        if (longPressed.current) { longPressed.current = false; return; }
+      onClick={(e) => {
+        // React also bubbles clicks from the menu portal through this row.
+        if (phone && !e.currentTarget.contains(e.target as Node)) return;
+        if (suppressClick.current) { suppressClick.current = false; return; }
         if (!editing) onSelect(todo.id);
       }}
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
-      onTouchCancel={cancelPress}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }}
+      onTouchCancel={onTouchCancel}
+      style={{
+        transform: swipe ? `translateX(${swipe}px)` : CSS.Transform.toString(transform),
+        transition: swipe || (phone && isDragging) ? "none" : transition,
+        opacity: isDragging ? 0.4 : 1,
+      }}
       className={`task-row is-task group ${selected ? "is-selected" : ""} ${todo.completed ? "is-done" : ""} ${highlighted ? "is-highlighted" : ""}`}
     >
       {sortable && (
         <button
           {...attributes}
           {...listeners}
-          onTouchStart={phone ? (e) => e.stopPropagation() : undefined}
           onContextMenu={phone ? (e) => { e.preventDefault(); e.stopPropagation(); } : undefined}
           onClick={(e) => e.stopPropagation()}
           className="task-row-grip"
@@ -317,10 +350,14 @@ export default function TaskRow({
               <PopoverItem icon={<Pencil size={16} />} shortcut="Enter" onClick={() => { close(); setEditing(true); }}>
                 {t("Rename")}
               </PopoverItem>
-              {onOpenDatePicker && (
+              {(phone || onOpenDatePicker) && (
                 <PopoverItem
                   icon={<CalendarDays size={16} />}
-                  onClick={() => { close(); if (rowRef.current) onOpenDatePicker(todo, rowRef.current); }}
+                  onClick={() => {
+                    close();
+                    if (phone) setDateOpen(true);
+                    else if (rowRef.current) onOpenDatePicker?.(todo, rowRef.current);
+                  }}
                 >
                   {t("Date")}
                 </PopoverItem>
@@ -373,6 +410,36 @@ export default function TaskRow({
           )}
         </Popover>
       </span>
+    </div>
+  );
+
+  if (!phone) return row;
+
+  const SwipeIcon = swipe < 0 ? CalendarDays : todo.completed ? Undo2 : Check;
+  return (
+    <div className={swipe ? "task-swipe is-swiping" : "task-swipe"}>
+      {swipe !== 0 && (
+        <span
+          aria-hidden="true"
+          className="task-swipe-hint"
+          data-ready={Math.abs(swipe) >= SWIPE_THRESHOLD}
+          style={{ width: Math.abs(swipe), right: swipe < 0 ? 0 : undefined }}
+        >
+          <SwipeIcon size={20} />
+          {Math.abs(swipe) >= 60 && <span>{t(swipe < 0 ? "Date" : todo.completed ? "Open" : "Done")}</span>}
+        </span>
+      )}
+      {row}
+      {dateOpen && (
+        <DateTimePopover
+          open
+          onOpenChange={setDateOpen}
+          trigger={() => null}
+          date={todo.due_date ?? null}
+          time={todo.start_time}
+          onChange={(date, time) => onSetDate(todo.id, date, time)}
+        />
+      )}
     </div>
   );
 }

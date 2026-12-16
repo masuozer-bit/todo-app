@@ -37,6 +37,8 @@ function nextWeek(): string {
 }
 
 interface DateTimePopoverProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   date: string | null;
   time?: string | null;
   onChange: (date: string | null, time: string | null) => void;
@@ -58,13 +60,15 @@ export default function DateTimePopover({
   time,
   onChange,
   withTime = true,
+  open,
+  onOpenChange,
   trigger,
   align = "start",
   label,
 }: DateTimePopoverProps) {
   const { t } = useI18n();
   return (
-    <Popover align={align} label={label ?? t("Date")} trigger={trigger}>
+    <Popover open={open} onOpenChange={onOpenChange} align={align} label={label ?? t("Date")} trigger={trigger}>
       {(close) => (
         <Panel date={date} time={time ?? null} withTime={withTime} onChange={onChange} close={close} />
       )}
@@ -138,14 +142,14 @@ function Panel({
         quickBtn: "w-full flex items-center gap-2 h-11 px-3 rounded-lg bg-surface-2 text-[15px] text-text active:bg-surface-3 transition-default",
         month: "w-full",
         head: "flex items-center h-11",
-        nav: "icon-btn w-10 h-10 flex-none",
+        nav: "icon-btn w-11 h-11 flex-none",
         title: "flex-1 text-center text-[15px] font-semibold text-text",
         grid: "grid grid-cols-7 gap-1 mt-1",
         weekday: "h-8 flex items-center justify-center text-[13px] text-text-faint",
         day: "h-11 rounded-lg text-base tabular-nums transition-default",
         timeRow: "flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-border",
         timeInput: "input w-[84px] h-11 flex-none text-center tabular-nums",
-        timeChip: "chip h-9 px-2.5 tabular-nums",
+        timeChip: "chip h-11 px-2.5 tabular-nums",
       }
     : {
         root: "flex gap-2",
